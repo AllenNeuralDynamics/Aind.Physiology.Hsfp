@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "computer_name": "test_computer",
   "rig_name": "HSFP-1",
-  "data_directory": "C:\\data",
+  "data_directory": "C:/data",
   "camera": {
     "device_type": "HsfpCamera",
     "calibration": null,
