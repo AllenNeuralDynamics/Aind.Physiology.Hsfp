@@ -13,7 +13,7 @@ INDICATOR_COLORS = ("blue", "green", "yellow", "orange", "red", "iso")
 DEFAULT_LASERS = {
     "IO1": "OBIS 405 LX",
     "IO2": "OBIS 445 LX",
-    "IO3": "OBIS 488 LX",
+    "IO3": "OBIS 488 LS",
     "IO4": "OBIS 514 LX",
     "IO5": "OBIS 561 LS",
 }
