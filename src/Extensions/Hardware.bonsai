@@ -45,7 +45,7 @@
             </Expression>
             <Expression xsi:type="rx:CreateObservable">
               <Name>PairFramesWithLightSources</Name>
-              <Description>Aligns the first light-source event to its frame, then pairs frames and events in order until the trigger sequence restarts.</Description>
+              <Description>Discards a stale camera frame from before the trigger restart, then pairs camera frames and light-source events in order.</Description>
               <Workflow>
                 <Nodes>
                   <Expression xsi:type="WorkflowInput">

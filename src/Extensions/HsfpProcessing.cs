@@ -72,7 +72,7 @@ public class ToHsfpFrame
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Transform)]
-[Description("Aligns the first laser event of each trigger run with its camera frame. If the first laser event was missed, leading camera frames are discarded instead of being assigned the next channel.")]
+[Description("Discards a camera frame left over from the previous trigger run before pairing frames with laser events.")]
 public class AlignHsfpFrames
 {
     public IObservable<Tuple<Frame, Tuple<Pins, double>>> Process(
@@ -85,34 +85,28 @@ public class AlignHsfpFrames
             var gate = new object();
             var pendingFrames = new Queue<Frame>();
             var pendingEvents = new Queue<Tuple<Pins, double>>();
-            var channels = HsfpChannels.Get(rig);
-            int? leadingFrames = null;
+            var checkedFirstGap = false;
+            var staleGapSeconds = Math.Max(0.1, rig.Timing.FramePeriodUs * 10 / 1e6);
             Action drain = () =>
             {
-                if (!leadingFrames.HasValue || pendingEvents.Count == 0) return;
-                while (leadingFrames.Value > 0 && pendingFrames.Count > 0)
+                // Wait for two camera timestamps before pairing the first event. A consecutive camera counter
+                // with a long time gap identifies a frame left over from before the trigger restart.
+                if (!checkedFirstGap)
                 {
-                    pendingFrames.Dequeue();
-                    leadingFrames--;
+                    if (pendingFrames.Count < 2) return;
+                    var firstTwo = pendingFrames.ToArray();
+                    if (firstTwo[1].FrameCounter == firstTwo[0].FrameCounter + 1 &&
+                        firstTwo[1].Timestamp - firstTwo[0].Timestamp > staleGapSeconds)
+                        pendingFrames.Dequeue();
+                    checkedFirstGap = true;
                 }
-                while (leadingFrames.Value == 0 && pendingFrames.Count > 0 && pendingEvents.Count > 0)
+                while (pendingFrames.Count > 0 && pendingEvents.Count > 0)
                     observer.OnNext(Tuple.Create(pendingFrames.Dequeue(), pendingEvents.Dequeue()));
             };
             var eventSub = events.Subscribe(value =>
             {
                 lock (gate)
                 {
-                    if (!leadingFrames.HasValue)
-                    {
-                        var pins = (int)value.Item1;
-                        var first = channels.FirstOrDefault(channel => (pins & (1 << channel.Channel)) != 0);
-                        if (first == null)
-                        {
-                            observer.OnError(new InvalidOperationException("First laser event has no configured channel."));
-                            return;
-                        }
-                        leadingFrames = first.Index;
-                    }
                     pendingEvents.Enqueue(value);
                     drain();
                 }
