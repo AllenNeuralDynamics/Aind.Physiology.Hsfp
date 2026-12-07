@@ -45,7 +45,7 @@
             </Expression>
             <Expression xsi:type="rx:CreateObservable">
               <Name>PairFramesWithLightSources</Name>
-              <Description>Pairs each camera frame with the light source event of its trigger. The pairing restarts each time the trigger sequence starts, after the frames of the previous sequence have arrived, so that a trigger cut short by stopping the sequence cannot shift the pairing.</Description>
+              <Description>Aligns the first light-source event to its frame, then pairs frames and events in order until the trigger sequence restarts.</Description>
               <Workflow>
                 <Nodes>
                   <Expression xsi:type="WorkflowInput">
@@ -97,9 +97,12 @@
                     </Workflow>
                   </Expression>
                   <Expression xsi:type="Combinator">
-                    <Combinator xsi:type="rx:Zip" />
+                    <Combinator xsi:type="p1:AlignHsfpFrames" />
                   </Expression>
                   <Expression xsi:type="WorkflowOutput" />
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>RigSchema</Name>
+                  </Expression>
                 </Nodes>
                 <Edges>
                   <Edge From="1" To="2" Label="Source1" />
@@ -111,6 +114,7 @@
                   <Edge From="6" To="7" Label="Source2" />
                   <Edge From="7" To="8" Label="Source1" />
                   <Edge From="8" To="9" Label="Source2" />
+                  <Edge From="11" To="9" Label="Source3" />
                   <Edge From="9" To="10" Label="Source1" />
                 </Edges>
               </Workflow>
@@ -279,11 +283,16 @@
             <Expression xsi:type="SubscribeSubject">
               <Name>StartAcquisition</Name>
             </Expression>
-            <Expression xsi:type="SubscribeSubject">
-              <Name>RigSchema</Name>
-            </Expression>
             <Expression xsi:type="Combinator">
-              <Combinator xsi:type="p1:StartHsfpCuttlefish" />
+              <Combinator xsi:type="rx:Delay">
+                <rx:DueTime>PT0.1S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="p3:CreateMessage">
+              <harp:MessageType>Write</harp:MessageType>
+              <harp:Payload xsi:type="p3:CreatePwmStatePayload">
+                <p3:PwmState>Enabled</p3:PwmState>
+              </harp:Payload>
             </Expression>
             <Expression xsi:type="MulticastSubject">
               <Name>CuttlefishCommands</Name>
@@ -387,8 +396,8 @@
             <Edge From="15" To="16" Label="Source1" />
             <Edge From="17" To="18" Label="Source1" />
             <Edge From="18" To="19" Label="Source1" />
-            <Edge From="20" To="22" Label="Source1" />
-            <Edge From="21" To="22" Label="Source2" />
+            <Edge From="20" To="21" Label="Source1" />
+            <Edge From="21" To="22" Label="Source1" />
             <Edge From="22" To="23" Label="Source1" />
             <Edge From="24" To="25" Label="Source1" />
             <Edge From="25" To="26" Label="Source1" />

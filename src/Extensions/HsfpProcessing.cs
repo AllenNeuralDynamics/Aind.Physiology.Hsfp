@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Reactive.Disposables;
 using System.Xml.Serialization;
 using AllenNeuralDynamics.Cuttlefish;
 using AllenNeuralDynamics.HamamatsuCamera.Models;
@@ -66,6 +67,66 @@ public class ToHsfpFrame
             }
             return new HsfpFrame(frame.Image, channel, index, (long)frame.FrameCounter, frame.Timestamp, value.Item2.Item2);
         });
+    }
+}
+
+[Combinator]
+[WorkflowElementCategory(ElementCategory.Transform)]
+[Description("Aligns the first laser event of each trigger run with its camera frame. If the first laser event was missed, leading camera frames are discarded instead of being assigned the next channel.")]
+public class AlignHsfpFrames
+{
+    public IObservable<Tuple<Frame, Tuple<Pins, double>>> Process(
+        IObservable<Frame> frames,
+        IObservable<Tuple<Pins, double>> events,
+        IObservable<AindPhysiologyHsfp.AindPhysioHsfpRig> rigs)
+    {
+        return rigs.Select(rig => Observable.Create<Tuple<Frame, Tuple<Pins, double>>>(observer =>
+        {
+            var gate = new object();
+            var pendingFrames = new Queue<Frame>();
+            var pendingEvents = new Queue<Tuple<Pins, double>>();
+            var channels = HsfpChannels.Get(rig);
+            int? leadingFrames = null;
+            Action drain = () =>
+            {
+                if (!leadingFrames.HasValue || pendingEvents.Count == 0) return;
+                while (leadingFrames.Value > 0 && pendingFrames.Count > 0)
+                {
+                    pendingFrames.Dequeue();
+                    leadingFrames--;
+                }
+                while (leadingFrames.Value == 0 && pendingFrames.Count > 0 && pendingEvents.Count > 0)
+                    observer.OnNext(Tuple.Create(pendingFrames.Dequeue(), pendingEvents.Dequeue()));
+            };
+            var eventSub = events.Subscribe(value =>
+            {
+                lock (gate)
+                {
+                    if (!leadingFrames.HasValue)
+                    {
+                        var pins = (int)value.Item1;
+                        var first = channels.FirstOrDefault(channel => (pins & (1 << channel.Channel)) != 0);
+                        if (first == null)
+                        {
+                            observer.OnError(new InvalidOperationException("First laser event has no configured channel."));
+                            return;
+                        }
+                        leadingFrames = first.Index;
+                    }
+                    pendingEvents.Enqueue(value);
+                    drain();
+                }
+            }, observer.OnError);
+            var frameSub = frames.Subscribe(frame =>
+            {
+                lock (gate)
+                {
+                    pendingFrames.Enqueue(frame);
+                    drain();
+                }
+            }, observer.OnError);
+            return new CompositeDisposable(eventSub, frameSub);
+        })).Switch();
     }
 }
 
