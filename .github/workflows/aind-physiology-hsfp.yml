@@ -50,9 +50,35 @@ jobs:
       - name: Restore dotnet tools
         run: dotnet tool restore
 
+      - name: Check out camera package 0.5.2
+        uses: actions/checkout@v7
+        with:
+          repository: AllenNeuralDynamics/AllenNeuralDynamics.HamamatsuCamera
+          ref: 0.5.2
+          path: camera-package
+          submodules: recursive
+
+      - name: Build camera package for Bonsai tests
+        shell: pwsh
+        run: |
+          dotnet build .\camera-package\AllenNeuralDynamics.HamamatsuCamera.sln --configuration Release -p:ContinuousIntegrationBuild=true -p:CiBuildVersion=0.5.2
+          if ($LASTEXITCODE -ne 0) { throw 'Camera package build failed' }
+          $package = Get-ChildItem .\camera-package\artifacts -Recurse -Filter 'AllenNeuralDynamics.HamamatsuCamera.0.5.2.nupkg' | Select-Object -First 1
+          if (-not $package) { throw 'Camera package 0.5.2 was not produced' }
+          $feed = Join-Path $env:RUNNER_TEMP 'hsfp-nuget'
+          New-Item -ItemType Directory -Path $feed -Force | Out-Null
+          Copy-Item $package.FullName $feed
+          dotnet nuget remove source HSFP-local --configfile .\.bonsai\NuGet.config
+          if ($LASTEXITCODE -ne 0) { throw 'Could not remove the rig-only package source on CI' }
+          dotnet nuget add source $feed --name hsfp-ci --configfile .\.bonsai\NuGet.config
+          if ($LASTEXITCODE -ne 0) { throw 'Could not add the camera package source' }
+
       - name: Setup Bonsai environment
         working-directory: ./.bonsai
         run: ./setup.ps1
+
+      - name: Restore package source configuration
+        run: git restore -- .bonsai/NuGet.config
 
       - name: Run python unit tests
         run: uv run pytest

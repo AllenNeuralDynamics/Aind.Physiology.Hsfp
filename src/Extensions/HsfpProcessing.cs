@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Reactive.Disposables;
 using System.Xml.Serialization;
 using AllenNeuralDynamics.Cuttlefish;
 using AllenNeuralDynamics.HamamatsuCamera.Models;
@@ -169,10 +170,10 @@ public class HsfpHealth
 
     public long Frames { get; set; }
 
-    /// <summary>Frames missing from the camera frame counter.</summary>
+    /// <summary>Frames missing from the camera frame counter within a trigger run.</summary>
     public long DroppedFrames { get; set; }
 
-    /// <summary>Frames whose channel does not follow the previous one, i.e. frames assigned to the wrong light source.</summary>
+    /// <summary>Frames whose channel does not follow the previous one within a trigger run.</summary>
     public long SequenceErrors { get; set; }
 
     /// <summary>Frames of each light source, in firing order (see <see cref="HsfpFrame.Index"/>).</summary>
@@ -207,7 +208,7 @@ public class ComputeAcquisitionHealth
         set { Window = System.Xml.XmlConvert.ToTimeSpan(value); }
     }
 
-    public IObservable<HsfpHealth> Process(IObservable<HsfpFrame> source)
+    public IObservable<HsfpHealth> Process(IObservable<HsfpFrame> source, IObservable<System.Reactive.Unit> starts)
     {
         return Observable.Defer(() =>
         {
@@ -216,42 +217,61 @@ public class ComputeAcquisitionHealth
             int? lastChannel = null;
             var perChannel = new long[0];
             var recent = new Queue<Tuple<double, int>>();
-            return source.Select(frame =>
+            var gate = new object();
+            return Observable.Create<HsfpHealth>(observer =>
             {
-                var channelCount = Math.Max(ChannelCount, frame.Index + 1);
-                if (perChannel.Length < channelCount) Array.Resize(ref perChannel, channelCount);
-                frames++;
-                perChannel[frame.Index]++;
-                if (lastCounter.HasValue && frame.FrameCounter > lastCounter.Value + 1)
+                // A restart begins a new trigger sequence. Camera counters and channel order must only be
+                // compared within that sequence; totals remain cumulative for the workflow.
+                var startSub = starts.Subscribe(_ =>
                 {
-                    dropped += frame.FrameCounter - lastCounter.Value - 1;
-                }
-                if (lastChannel.HasValue && frame.Index != (lastChannel.Value + 1) % channelCount)
+                    lock (gate)
+                    {
+                        lastCounter = null;
+                        lastChannel = null;
+                        recent.Clear();
+                    }
+                }, observer.OnError);
+                var frameSub = source.Select(frame =>
                 {
-                    sequenceErrors++;
-                }
-                lastCounter = frame.FrameCounter;
-                lastChannel = frame.Index;
+                    lock (gate)
+                    {
+                        var channelCount = Math.Max(ChannelCount, frame.Index + 1);
+                        if (perChannel.Length < channelCount) Array.Resize(ref perChannel, channelCount);
+                        frames++;
+                        perChannel[frame.Index]++;
+                        if (lastCounter.HasValue && frame.FrameCounter > lastCounter.Value + 1)
+                        {
+                            dropped += frame.FrameCounter - lastCounter.Value - 1;
+                        }
+                        if (lastChannel.HasValue && frame.Index != (lastChannel.Value + 1) % channelCount)
+                        {
+                            sequenceErrors++;
+                        }
+                        lastCounter = frame.FrameCounter;
+                        lastChannel = frame.Index;
 
-                recent.Enqueue(Tuple.Create(frame.Seconds, frame.Index));
-                var window = Window.TotalSeconds;
-                while (recent.Count > 0 && recent.Peek().Item1 < frame.Seconds - window) recent.Dequeue();
-                var span = recent.Count > 1 ? frame.Seconds - recent.Peek().Item1 : 0;
-                var rates = new double[channelCount];
-                if (span > 0)
-                {
-                    foreach (var item in recent) rates[item.Item2] += 1;
-                    for (int i = 0; i < rates.Length; i++) rates[i] = (rates[i] - (i == recent.Peek().Item2 ? 1 : 0)) / span;
-                }
-                return new HsfpHealth
-                {
-                    FrameRate = span > 0 ? (recent.Count - 1) / span : 0,
-                    Frames = frames,
-                    DroppedFrames = dropped,
-                    SequenceErrors = sequenceErrors,
-                    FramesPerChannel = (long[])perChannel.Clone(),
-                    ChannelRates = rates,
-                };
+                        recent.Enqueue(Tuple.Create(frame.Seconds, frame.Index));
+                        var window = Window.TotalSeconds;
+                        while (recent.Count > 0 && recent.Peek().Item1 < frame.Seconds - window) recent.Dequeue();
+                        var span = recent.Count > 1 ? frame.Seconds - recent.Peek().Item1 : 0;
+                        var rates = new double[channelCount];
+                        if (span > 0)
+                        {
+                            foreach (var item in recent) rates[item.Item2] += 1;
+                            for (int i = 0; i < rates.Length; i++) rates[i] = (rates[i] - (i == recent.Peek().Item2 ? 1 : 0)) / span;
+                        }
+                        return new HsfpHealth
+                        {
+                            FrameRate = span > 0 ? (recent.Count - 1) / span : 0,
+                            Frames = frames,
+                            DroppedFrames = dropped,
+                            SequenceErrors = sequenceErrors,
+                            FramesPerChannel = (long[])perChannel.Clone(),
+                            ChannelRates = rates,
+                        };
+                    }
+                }).Subscribe(observer);
+                return new CompositeDisposable(startSub, frameSub);
             });
         });
     }
