@@ -279,16 +279,11 @@
             <Expression xsi:type="SubscribeSubject">
               <Name>StartAcquisition</Name>
             </Expression>
-            <Expression xsi:type="Combinator">
-              <Combinator xsi:type="rx:Delay">
-                <rx:DueTime>PT0.1S</rx:DueTime>
-              </Combinator>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>RigSchema</Name>
             </Expression>
-            <Expression xsi:type="p3:CreateMessage">
-              <harp:MessageType>Write</harp:MessageType>
-              <harp:Payload xsi:type="p3:CreatePwmStatePayload">
-                <p3:PwmState>Enabled</p3:PwmState>
-              </harp:Payload>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="p1:StartHsfpCuttlefish" />
             </Expression>
             <Expression xsi:type="MulticastSubject">
               <Name>CuttlefishCommands</Name>
@@ -388,8 +383,8 @@
             <Edge From="10" To="11" Label="Source1" />
             <Edge From="11" To="12" Label="Source1" />
             <Edge From="12" To="13" Label="Source1" />
-            <Edge From="14" To="15" Label="Source1" />
-            <Edge From="15" To="16" Label="Source1" />
+            <Edge From="14" To="16" Label="Source1" />
+            <Edge From="15" To="16" Label="Source2" />
             <Edge From="17" To="18" Label="Source1" />
             <Edge From="18" To="19" Label="Source1" />
             <Edge From="20" To="21" Label="Source1" />

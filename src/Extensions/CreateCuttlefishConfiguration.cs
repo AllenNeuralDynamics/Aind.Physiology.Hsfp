@@ -79,3 +79,19 @@ public class CreateCuttlefishConfiguration
         }
     }
 }
+
+[Combinator]
+[Description("Reconfigures the cuTTLefish PWM outputs before each acquisition start, then enables them. This resets the camera and light-source sequence to the same phase on every start.")]
+[WorkflowElementCategory(ElementCategory.Transform)]
+public class StartHsfpCuttlefish
+{
+    public IObservable<HarpMessage> Process<TStart>(IObservable<TStart> starts, IObservable<AindPhysiologyHsfp.AindPhysioHsfpRig> rigs)
+    {
+        return rigs.Select(rig => starts.SelectMany(_ =>
+        {
+            var messages = CreateCuttlefishConfiguration.CreateMessages(rig).ToList();
+            messages.Add(PwmState.FromPayload(MessageType.Write, EnableFlag.Enabled));
+            return messages.ToObservable().Zip(Observable.Interval(TimeSpan.FromMilliseconds(50)), (message, tick) => message);
+        })).Switch();
+    }
+}
