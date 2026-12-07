@@ -142,13 +142,15 @@ public class HsfpLauncherVisualizer
                 {
                     ImGui.BeginDisabled(stopped);
                     HsfpUi.PushButtonColor(HsfpUi.StopColor);
-                    if (ImGui.Button((stopped ? "Stopping..." : "Stop experiment") + "##HsfpStop", buttonSize))
+                    var stopText = stopped ? "Stopping..." : Recording ? "Stop experiment" : "Cancel start";
+                    if (ImGui.Button(stopText + "##HsfpStop", buttonSize))
                     {
                         stopped = true;
                         observer.OnNext(new HsfpLauncherCommand(HsfpLauncherCommandKind.EndExperiment, null));
                     }
                     HsfpUi.PopButtonColor();
                     ImGui.EndDisabled();
+                    if (!Recording && !stopped) ImGui.TextDisabled("Checking lasers and capturing dark frames...");
                 }
 
                 if (ImGui.BeginTable("##HsfpSession", 2, ImGuiTableFlags.SizingStretchProp))
