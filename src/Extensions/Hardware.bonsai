@@ -45,7 +45,7 @@
             </Expression>
             <Expression xsi:type="rx:CreateObservable">
               <Name>PairFramesWithLightSources</Name>
-              <Description>Discards a stale camera frame from before the trigger restart, then pairs camera frames and light-source events in order.</Description>
+              <Description>Pairs each camera frame with the light source event of its trigger. The pairing restarts each time the trigger sequence starts, after the frames of the previous sequence have arrived, so that a trigger cut short by stopping the sequence cannot shift the pairing.</Description>
               <Workflow>
                 <Nodes>
                   <Expression xsi:type="WorkflowInput">
@@ -97,12 +97,9 @@
                     </Workflow>
                   </Expression>
                   <Expression xsi:type="Combinator">
-                    <Combinator xsi:type="p1:AlignHsfpFrames" />
+                    <Combinator xsi:type="rx:Zip" />
                   </Expression>
                   <Expression xsi:type="WorkflowOutput" />
-                  <Expression xsi:type="SubscribeSubject">
-                    <Name>RigSchema</Name>
-                  </Expression>
                 </Nodes>
                 <Edges>
                   <Edge From="1" To="2" Label="Source1" />
@@ -114,7 +111,6 @@
                   <Edge From="6" To="7" Label="Source2" />
                   <Edge From="7" To="8" Label="Source1" />
                   <Edge From="8" To="9" Label="Source2" />
-                  <Edge From="11" To="9" Label="Source3" />
                   <Edge From="9" To="10" Label="Source1" />
                 </Edges>
               </Workflow>
