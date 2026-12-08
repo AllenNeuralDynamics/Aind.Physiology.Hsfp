@@ -91,6 +91,8 @@ dark = dataset("path/to/hsfp_<datetime>")["dark_frames"]["dark_frame"].read().ge
 The Acquisition mapper associates dark TIFF/CSV paths, original counters and timestamps with the epoch's FIB
 data stream under `code[0].parameters["hsfp"]["dark_capture"]`; dark capture is not a separate Acquisition stream.
 The mapper records configured PWM timing from `Rig.timing` and channel-to-laser serial identity from `Rig.channels`.
+When a Rig light-source power is unset, `LaserConfig.power` comes from the latest calibration of that serial-matched
+laser in the saved Instrument; live `GetPower` laser-output readbacks remain in `SoftwareEvents/Lasers.jsonl`.
 When launched by clabe, `acquisition_start_tz` is the acquisition computer's IANA timezone captured at launch.
 Standalone mapping can supply `--site-timezone`; leaving it unset retains UTC event times. For calibration, the
 launcher saves operator-selected active patch cords and their target descriptions in
