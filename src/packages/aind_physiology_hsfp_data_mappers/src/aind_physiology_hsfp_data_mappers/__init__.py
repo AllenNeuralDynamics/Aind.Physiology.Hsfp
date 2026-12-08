@@ -32,6 +32,9 @@ class DataMapperCli(pydantic_settings.BaseSettings, cli_kebab_case=True):
         description="Session end time in ISO format. Defaults to the end of the last HSFP epoch.",
     )
     acquisition_type: str = pydantic.Field(default="", description="Acquisition type.")
+    site_timezone: str | None = pydantic.Field(
+        default=None, description="IANA timezone saved by the launcher on the acquisition computer."
+    )
 
     def cli_cmd(self):
         acquisition_mapped = AindAcquisitionDataMapper(
@@ -40,6 +43,7 @@ class DataMapperCli(pydantic_settings.BaseSettings, cli_kebab_case=True):
             instrument_path=self.instrument_path,
             session_end_time=self.session_end_time,
             acquisition_type=self.acquisition_type,
+            site_timezone=self.site_timezone,
         ).map()
         logger.info("Writing %s to %s", ACQUISITION_FILE_NAME, self.data_path)
         with open(Path(self.data_path) / ACQUISITION_FILE_NAME, "w", encoding="utf-8") as f:

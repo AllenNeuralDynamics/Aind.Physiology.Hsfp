@@ -85,7 +85,16 @@ The layout is formalized as a [contraqctor](https://github.com/AllenNeuralDynami
 from aind_physiology_hsfp.data_contract import dataset
 
 frames = dataset("path/to/hsfp_<datetime>")["channel_1"].read().get_frames([0, 1, 2])
+dark = dataset("path/to/hsfp_<datetime>")["dark_frames"]["dark_frame"].read().get_frames([0, 1])
 ```
+
+The Acquisition mapper associates dark TIFF/CSV paths, original counters and timestamps with the epoch's FIB
+data stream under `code[0].parameters["hsfp"]["dark_capture"]`; dark capture is not a separate Acquisition stream.
+The mapper records configured PWM timing from `Rig.timing` and channel-to-laser serial identity from `Rig.channels`.
+When launched by clabe, `acquisition_start_tz` is the acquisition computer's IANA timezone captured at launch.
+Standalone mapping can supply `--site-timezone`; leaving it unset retains UTC event times. For calibration, the
+launcher saves operator-selected active patch cords and their target descriptions in
+`Logs/calibration_patch_cords.json` within each epoch. The mapper requires this file and does not infer a fiber implant.
 
 ### Check a recording
 

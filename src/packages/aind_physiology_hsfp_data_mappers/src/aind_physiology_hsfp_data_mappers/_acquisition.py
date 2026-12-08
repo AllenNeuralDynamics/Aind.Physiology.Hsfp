@@ -14,6 +14,7 @@ import platform
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import git
 import pandas as pd
@@ -23,6 +24,7 @@ from aind_data_schema.components import configs
 from aind_data_schema.components.connections import Connection
 from aind_data_schema.components.identifiers import Code
 from aind_data_schema.core import acquisition
+from aind_data_schema.core.acquisition import AcquisitionSubjectDetails
 from aind_data_schema_models.modalities import Modality
 from aind_data_schema_models.units import PowerUnit, SizeUnit, TimeUnit
 from aind_physiology_hsfp import __semver__
@@ -79,6 +81,7 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
         instrument_path: os.PathLike | None = None,
         session_end_time: datetime | None = None,
         acquisition_type: str = "",
+        site_timezone: str | None = None,
     ):
         """Create a mapper for one session directory.
 
@@ -94,6 +97,7 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
                 ends with its last data stream.
             acquisition_type: Acquisition type. Left blank by default, as the behavior task HSFP runs alongside
                 supplies it.
+            site_timezone: IANA time zone captured on the acquisition computer at launch. If omitted, UTC is kept.
         """
         self._data_path = Path(data_path)
         self._repository_path = Path(repository_path)
@@ -102,6 +106,7 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
         )
         self._session_end_time = session_end_time
         self._acquisition_type = acquisition_type
+        self._site_timezone = site_timezone
         self._mapped: acquisition.Acquisition | None = None
 
     def map(self) -> acquisition.Acquisition:
@@ -119,16 +124,26 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
         if any(epoch.session.subject != session.subject for epoch in epochs):
             raise ValueError("All epochs of a session must have the same subject.")
 
-        code = self._get_code()
+        tz = ZoneInfo(self._site_timezone) if self._site_timezone else None
+        details = None
+        if session.subject != "calibration" and self._acquisition_type == "HSFP":
+            details = AcquisitionSubjectDetails(mouse_platform_name="mouse_tube_foraging")
+            for field in type(details).model_fields:
+                if field not in {"mouse_platform_name", "object_type", "weight_unit"}:
+                    setattr(details, field, None)
+        start = min(epoch.start_time for epoch in epochs)
+        end = self._session_end_time or max(epoch.end_time for epoch in epochs)
         return acquisition.Acquisition(
             subject_id=session.subject,
-            acquisition_start_time=min(epoch.start_time for epoch in epochs),
-            acquisition_end_time=self._session_end_time or max(epoch.end_time for epoch in epochs),
+            acquisition_start_time=start.astimezone(tz) if tz else start,
+            acquisition_start_tz=self._site_timezone,
+            acquisition_end_time=end.astimezone(tz) if tz else end,
             experimenters=session.experimenter,
             notes=session.notes,
             instrument_id=epochs[0].rig.rig_name,
             acquisition_type=self._acquisition_type,
-            data_streams=[self._get_data_stream(epoch, code) for epoch in epochs],
+            subject_details=details,
+            data_streams=[self._get_data_stream(epoch, self._get_code(epoch.path)) for epoch in epochs],
         )
 
     @staticmethod
@@ -208,14 +223,32 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
             raise ValueError(f"Invalid camera frame rate {rate}.")
         return rate
 
-    def _get_code(self) -> list[Code]:
-        """The workflow and the package that produced the session, at the commit it was acquired with."""
+    def _get_code(self, epoch_path: Path) -> list[Code]:
+        """Use the launcher's per-epoch source snapshot when available, even after checkout updates."""
         repository = git.Repo(self._repository_path)
         if repository.working_tree_dir is None:
             raise ValueError(f"{self._repository_path} has no working tree to read the Bonsai environment from.")
         url = repository.remote().url
         commit_hash = repository.head.commit.hexsha
-        bonsai = snapshot_bonsai_environment(Path(repository.working_tree_dir) / ".bonsai" / "Bonsai.config")
+        bonsai_path = Path(repository.working_tree_dir) / ".bonsai" / "Bonsai.config"
+        python_version = platform.python_version()
+        source_path = epoch_path / "Logs/launcher_source.json"
+        if source_path.is_file():
+            source = json.loads(source_path.read_text(encoding="utf-8-sig"))
+            code = source.get("acquisition_code", {})
+            commit_hash = code.get("commit_hash")
+            if not isinstance(commit_hash, str) or len(commit_hash) != 40:
+                raise ValueError(f"Invalid saved acquisition commit in {source_path}.")
+            python_version = code.get("python_version", python_version)
+            relative = source.get("source_directory")
+            if not isinstance(relative, str):
+                raise ValueError(f"Missing saved source directory in {source_path}.")
+            bonsai_path = (self._data_path / relative / "Bonsai.config").resolve()
+            if not bonsai_path.is_relative_to(self._data_path.resolve()) or not bonsai_path.is_file():
+                raise ValueError(f"Saved Bonsai environment is missing or outside the session: {bonsai_path}.")
+        else:
+            logger.warning("No launcher source snapshot for %s; using mapper checkout provenance", epoch_path.name)
+        bonsai = snapshot_bonsai_environment(bonsai_path)
         return [
             Code(
                 url=url,
@@ -232,7 +265,7 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
                 version=__semver__,
                 commit_hash=commit_hash,
                 language="Python",
-                language_version=platform.python_version(),
+                language_version=python_version,
             ),
         ]
 
@@ -268,6 +301,42 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
                     ],
                 )
             )
+        if epoch.session.subject == "calibration":
+            if self._instrument is None:
+                raise ValueError("Calibration mapping requires the saved Instrument to identify patch cords.")
+            manifest_path = epoch.path / "Logs/calibration_patch_cords.json"
+            if not manifest_path.is_file():
+                raise ValueError(f"Calibration epoch has no operator-confirmed patch cord targets: {manifest_path}.")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+            cords = manifest.get("cords")
+            if not isinstance(cords, list) or not cords:
+                raise ValueError(f"Calibration patch cord manifest has no active cords: {manifest_path}.")
+            indices: set[int] = set()
+            for entry in cords:
+                if not isinstance(entry, dict) or not isinstance(entry.get("patch_cord"), int):
+                    raise TypeError(f"Invalid calibration patch cord entry: {manifest_path}.")
+                index, target = entry["patch_cord"], entry.get("target")
+                if index < 0 or index in indices or not isinstance(target, str) or not target.strip():
+                    raise ValueError(f"Invalid or duplicate calibration patch cord target: {manifest_path}.")
+                indices.add(index)
+                patch_cord = patch_cord_name(index)
+                if patch_cord not in _named_devices(self._instrument):
+                    raise ValueError(f"Active calibration patch cord {patch_cord} is absent from the Instrument.")
+                active_devices.extend([patch_cord, *patch_cord_optics(index)])
+                configurations.append(
+                    configs.PatchCordConfig(
+                        device_name=patch_cord,
+                        channels=[
+                            configs.Channel(
+                                channel_name=f"Calibration_Cord_{index}_{laser.wavelength}",
+                                detector=epoch.detector,
+                                light_sources=[laser],
+                                variable_power=False,
+                            )
+                            for laser in lasers
+                        ],
+                    )
+                )
         self._check_devices_in_instrument(active_devices)
 
         # The pinned FIB schema has no structured field for the intended measurement of each color band, nor for
@@ -275,6 +344,9 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
         parameters: dict[str, Any] = {
             "hsfp": {
                 "epoch": epoch.path.name,
+                "dark_capture": self._dark_capture(epoch.path),
+                "calibration_without_implant": epoch.session.subject == "calibration",
+                **({"calibration_patch_cords": cords} if epoch.session.subject == "calibration" else {}),
                 "intended_measurements_by_fiber": {
                     fiber_name(m.fiber_number): m.intended_measurements.model_dump() for m in measurements
                 },
@@ -293,6 +365,15 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
                     ],
                 },
                 "tiff_chunk_size": epoch.rig.tiff_chunk_size,
+                "configured_trigger_timing": {
+                    "camera_channel": 0,
+                    "timing": epoch.rig.timing.model_dump(mode="json"),
+                    "camera_pwm": epoch.rig.camera_schedule().model_dump(mode="json"),
+                    "light_source_pwm_by_channel": {
+                        str(channel): schedule.model_dump(mode="json")
+                        for channel, schedule in epoch.rig.light_source_schedules().items()
+                    },
+                },
             }
         }
         stream_code = [code[0].model_copy(update={"parameters": parameters}), *code[1:]]
@@ -306,6 +387,56 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
             configurations=configurations,
             connections=connections,
         )
+
+    def _dark_capture(self, epoch_path: Path) -> dict[str, Any]:
+        """Record dark files and original frame identities without assigning an invented UTC start time."""
+        current = epoch_path / "dark_frames"
+        legacy = epoch_path / "dark-frames"
+        if current.is_dir():
+            folder, image_name, csv_name, status = current, "dark_frame.tiff", "dark_frame_metadata.csv", "current"
+        elif legacy.is_dir():
+            folder, image_name, csv_name, status = legacy, "frame.tiff", "frame_metadata.csv", "legacy"
+        else:
+            return {"status": "missing"}
+        image, metadata = folder / image_name, folder / csv_name
+        if not image.is_file() or not metadata.is_file():
+            raise ValueError(f"Incomplete dark capture in {folder}.")
+        rows = pd.read_csv(metadata)
+        required = {"DarkFrameIndex", "FrameCounter", "Timestamp"}
+        if status == "current":
+            required |= {"Seconds", "Channel"}
+        if not required <= set(rows.columns):
+            raise ValueError(f"Dark metadata is missing {sorted(required - set(rows.columns))}: {metadata}.")
+        if rows.empty or rows["DarkFrameIndex"].tolist() != list(range(len(rows))):
+            raise ValueError(f"DarkFrameIndex must enumerate the dark TIFF from zero: {metadata}.")
+        counters = rows["FrameCounter"].astype(int)
+        if any(counters.diff().iloc[1:] != 1):
+            raise ValueError(f"Dark FrameCounter has a gap: {metadata}.")
+        import tifffile
+
+        with tifffile.TiffFile(image) as tif:
+            pages = len(tif.pages)
+        if pages != len(rows) or (status == "current" and pages != 200):
+            raise ValueError(f"Dark TIFF/CSV frame count mismatch or not 200 current dark frames: {folder}.")
+        result: dict[str, Any] = {
+            "status": status,
+            "image_path": image.relative_to(self._data_path).as_posix(),
+            "metadata_path": metadata.relative_to(self._data_path).as_posix(),
+            "frame_count": pages,
+            "camera_frame_counter_range": [int(counters.iloc[0]), int(counters.iloc[-1])],
+            "camera_timestamp_range": [float(rows["Timestamp"].iloc[0]), float(rows["Timestamp"].iloc[-1])],
+            "capture_mode": "camera_only_lasers_commanded_off",
+        }
+        if "Seconds" in rows:
+            seconds = rows["Seconds"].astype(float)
+            if not seconds.is_monotonic_increasing:
+                raise ValueError(f"Dark Harp Seconds are not increasing: {metadata}.")
+            result["harp_seconds_range"] = [float(seconds.iloc[0]), float(seconds.iloc[-1])]
+        if "Channel" in rows:
+            result["scheduled_channel_counts"] = {
+                str(int(channel)): int(count) for channel, count in rows["Channel"].value_counts().sort_index().items()
+            }
+        return result
 
     def _get_laser_config(self, source: LightSource, laser: dict[str, Any]) -> configs.LaserConfig:
         """Light source settings. The name comes from the instrument component with the laser's serial number (or
@@ -330,6 +461,10 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
     def _get_recorded_measurements(epoch: _HsfpEpoch) -> list[Measurement]:
         """The enabled measurements. aind-data-schema requires at least one patch cord in a FIB stream."""
         measurements = [m for m in epoch.task_logic.task_parameters.measurements if m.enabled]
+        if epoch.session.subject == "calibration":
+            if measurements:
+                raise ValueError("Calibration Task must not claim an implanted fiber measurement.")
+            return []
         if not measurements:
             raise ValueError(
                 f"No enabled measurement in {epoch.path.name}, and aind-data-schema requires at least one patch cord "
