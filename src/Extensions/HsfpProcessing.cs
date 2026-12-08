@@ -172,9 +172,6 @@ public class HsfpHealth
     /// <summary>Frames missing from the camera frame counter.</summary>
     public long DroppedFrames { get; set; }
 
-    /// <summary>Frames whose channel does not follow the previous one, i.e. frames assigned to the wrong light source.</summary>
-    public long SequenceErrors { get; set; }
-
     /// <summary>Frames of each light source, in firing order (see <see cref="HsfpFrame.Index"/>).</summary>
     public long[] FramesPerChannel { get; set; }
 
@@ -184,7 +181,7 @@ public class HsfpHealth
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Transform)]
-[Description("Computes running health statistics of the acquisition: frame rate, dropped frames and channel sequence errors.")]
+[Description("Computes running health statistics of the acquisition: frame rate and dropped frames.")]
 public class ComputeAcquisitionHealth
 {
     public ComputeAcquisitionHealth()
@@ -211,9 +208,8 @@ public class ComputeAcquisitionHealth
     {
         return Observable.Defer(() =>
         {
-            long frames = 0, dropped = 0, sequenceErrors = 0;
+            long frames = 0, dropped = 0;
             long? lastCounter = null;
-            int? lastChannel = null;
             var perChannel = new long[0];
             var recent = new Queue<Tuple<double, int>>();
             return source.Select(frame =>
@@ -226,12 +222,7 @@ public class ComputeAcquisitionHealth
                 {
                     dropped += frame.FrameCounter - lastCounter.Value - 1;
                 }
-                if (lastChannel.HasValue && frame.Index != (lastChannel.Value + 1) % channelCount)
-                {
-                    sequenceErrors++;
-                }
                 lastCounter = frame.FrameCounter;
-                lastChannel = frame.Index;
 
                 recent.Enqueue(Tuple.Create(frame.Seconds, frame.Index));
                 var window = Window.TotalSeconds;
@@ -248,7 +239,6 @@ public class ComputeAcquisitionHealth
                     FrameRate = span > 0 ? (recent.Count - 1) / span : 0,
                     Frames = frames,
                     DroppedFrames = dropped,
-                    SequenceErrors = sequenceErrors,
                     FramesPerChannel = (long[])perChannel.Clone(),
                     ChannelRates = rates,
                 };
