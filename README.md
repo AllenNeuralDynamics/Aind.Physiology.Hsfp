@@ -67,6 +67,8 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 Before each acquisition, 200 camera-only frames are saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/dark_frames/`. The workflow verifies that every OBIS laser reports emission off before capturing them, then verifies emission on before starting the experiment loggers. The dark-frame folder contains `dark_frame.tiff` and `dark_frame_metadata.csv` (`DarkFrameIndex`, the original camera `FrameCounter` and `Timestamp`, and `Seconds` and `Channel` from the paired cuTTLefish rising-edge event). `Channel` identifies the laser scheduled for that exposure even though its emission is off.
 
+`OperationLogic.bonsai` triggers dark capture and routes its actions to the existing acquisition and laser subjects. `CaptureHsfpDarkFrames.cs` owns the bounded capture sequence: it waits for laser command replies and emission-state readbacks, saves exactly 200 paired camera/Harp frames, closes the TIFF and CSV before stopping the dark trigger stretch, and starts ordinary logging only after emission is restored. The epoch timestamp is reserved when Start Experiment is pressed and passed to `Logging.bonsai`; both the dark folder and the later experiment loggers therefore use the same `hsfp_<datetime>` directory. The FIP workflow generates its timestamp when logging starts, which would give these two HSFP phases different directories.
+
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
 | Path | Content |
