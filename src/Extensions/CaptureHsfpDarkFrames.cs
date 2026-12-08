@@ -17,6 +17,7 @@ using System.Reactive.Subjects;
 
 public enum HsfpDarkCaptureActionKind
 {
+    SegmentSuffix,
     StopAcquisition,
     StartAcquisition,
     LaserCommand,
@@ -26,24 +27,26 @@ public enum HsfpDarkCaptureActionKind
 
 public sealed class HsfpDarkCaptureAction
 {
-    public HsfpDarkCaptureAction(HsfpDarkCaptureActionKind kind, HsfpLaserCommand laserCommand = null)
+    public HsfpDarkCaptureAction(HsfpDarkCaptureActionKind kind, HsfpLaserCommand laserCommand = null, string segmentSuffix = null)
     {
         Kind = kind;
         LaserCommand = laserCommand;
+        SegmentSuffix = segmentSuffix;
     }
 
     public HsfpDarkCaptureActionKind Kind { get; private set; }
     public HsfpLaserCommand LaserCommand { get; private set; }
+    public string SegmentSuffix { get; private set; }
 }
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Before experiment logging, saves camera-only frames in fib/dark-frames. Laser emission is disabled and verified before capture, then enabled and verified before logging. Source1 = StartExperimentRequest; Source2 = CameraFrames; Source3 = Lasers; Source4 = LaserReplies; Source5 = fib path; Source6 = EndExperiment.")]
+[Description("Before experiment logging, saves camera-only frames in fib/hsfp_<datetime>/dark-frames. Laser emission is disabled and verified before capture, then enabled and verified before logging. Source1 = StartExperimentRequest; Source2 = CameraFrames; Source3 = Lasers; Source4 = LaserReplies; Source5 = fib path; Source6 = EndExperiment.")]
 public class CaptureHsfpDarkFrames
 {
     public CaptureHsfpDarkFrames()
     {
-        FrameCount = 100;
+        FrameCount = 200;
     }
 
     [Description("Number of camera-only frames to save before starting the experiment.")]
@@ -311,6 +314,9 @@ public class CaptureHsfpDarkFrames
             if (foundLasers == null || foundLasers.Length == 0) throw new InvalidOperationException("No OBIS lasers are ready for dark-frame capture.");
             if (string.IsNullOrEmpty(path)) throw new InvalidOperationException("The fib output path is unavailable for dark-frame capture.");
             captureLasers = foundLasers.ToArray();
+            var suffix = DateTime.Now.ToString("yyyy-MM-ddTHHmmss", CultureInfo.InvariantCulture);
+            path = Path.Combine(path, "hsfp_" + suffix);
+            observer.OnNext(new HsfpDarkCaptureAction(HsfpDarkCaptureActionKind.SegmentSuffix, null, suffix));
             phase = Phase.Stopping;
             Emit(HsfpDarkCaptureActionKind.StopAcquisition);
             After(TimeSpan.FromMilliseconds(500), () => SendEmission(false));
