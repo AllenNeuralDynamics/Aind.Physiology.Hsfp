@@ -65,6 +65,8 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 ## 📁 Data
 
+Before each acquisition, 200 camera-only frames are saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/dark_frames/`. The workflow verifies that every OBIS laser reports emission off before capturing them, then verifies emission on before starting the experiment loggers. The dark-frame folder contains `dark_frame.tiff` and `dark_frame_metadata.csv` (`DarkFrameIndex`, the original camera `FrameCounter` and `Timestamp`, and `Seconds` and `Channel` from the paired cuTTLefish rising-edge event). `Channel` identifies the laser scheduled for that exposure even though its emission is off.
+
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
 | Path | Content |
