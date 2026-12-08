@@ -78,7 +78,9 @@ def channels_and_period(epoch: Path, report: Report) -> tuple[list[int], int] | 
         report.error("Rig input has no channels object")
         return None
     active = sorted(
-        int(match[1]) for name, value in channels.items() if value is not None
+        int(match[1])
+        for name, value in channels.items()
+        if value is not None
         if (match := CHANNEL_NAME.fullmatch(name)) is not None
     )
     if not active:
@@ -126,7 +128,8 @@ def read_frame_rows(path: Path, dark: bool, require_frame_index: bool, report: R
                             harp=harp,
                             channel=int(raw["Channel"]),
                             index=int(raw["DarkFrameIndex"] if dark else raw["FrameIndex"])
-                            if dark or "FrameIndex" in columns else None,
+                            if dark or "FrameIndex" in columns
+                            else None,
                             channel_index=None if dark else int(raw["ChannelFrameCounter"]),
                         )
                     )
@@ -141,8 +144,13 @@ def read_frame_rows(path: Path, dark: bool, require_frame_index: bool, report: R
 
 
 def check_intervals(
-    rows: list[FrameRow], attr: str, name: str, period_us: int, tolerance_us: float,
-    label: str, report: Report,
+    rows: list[FrameRow],
+    attr: str,
+    name: str,
+    period_us: int,
+    tolerance_us: float,
+    label: str,
+    report: Report,
 ) -> None:
     intervals = [getattr(b, attr) - getattr(a, attr) for a, b in pairwise(rows)]
     if any(delta <= 0 for delta in intervals):
@@ -151,14 +159,16 @@ def check_intervals(
     if off_period:
         report.error(f"{label} {name} has {off_period} intervals outside the rig period ±{tolerance_us:g} us")
     if intervals:
-        report.metrics[f"{label}_{name}_interval_us"] = [
-            round(min(intervals) * 1e6, 3), round(max(intervals) * 1e6, 3)
-        ]
+        report.metrics[f"{label}_{name}_interval_us"] = [round(min(intervals) * 1e6, 3), round(max(intervals) * 1e6, 3)]
 
 
 def check_rows(
-    rows: list[FrameRow], channels: list[int], period_us: int, tolerance_us: float,
-    dark: bool, report: Report,
+    rows: list[FrameRow],
+    channels: list[int],
+    period_us: int,
+    tolerance_us: float,
+    dark: bool,
+    report: Report,
 ) -> None:
     if not rows:
         return
@@ -174,8 +184,7 @@ def check_rows(
         report.error(f"First experiment frame is channel {rows[0].channel}, expected {channels[0]}")
     first_position = channels.index(rows[0].channel) if rows[0].channel in channels else 0
     sequence_errors = sum(
-        row.channel != channels[(first_position + index) % len(channels)]
-        for index, row in enumerate(rows)
+        row.channel != channels[(first_position + index) % len(channels)] for index, row in enumerate(rows)
     )
     report.metrics[f"{label}_sequence_errors"] = sequence_errors
     if sequence_errors:
@@ -215,7 +224,9 @@ def read_software_event(epoch: Path, name: str, report: Report) -> dict | None:
         return None
 
 
-def check_events(epoch: Path, channels: list[int], dark: list[FrameRow], science: list[FrameRow], report: Report) -> None:
+def check_events(
+    epoch: Path, channels: list[int], dark: list[FrameRow], science: list[FrameRow], report: Report
+) -> None:
     start = read_software_event(epoch, "StartSessionTime", report)
     end = read_software_event(epoch, "EndSessionTime", report)
     if start and end:
@@ -342,9 +353,7 @@ def check_dark_images(epoch: Path, rows: list[FrameRow], channels: list[int], ar
     report.metrics["dark_bright_pixels"] = bright_pixels
     if frame_means:
         report.metrics["dark_frame_mean_median_adu"] = round(float(np.median(frame_means)), 4)
-        report.metrics["dark_frame_mean_range_adu"] = [
-            round(min(frame_means), 4), round(max(frame_means), 4)
-        ]
+        report.metrics["dark_frame_mean_range_adu"] = [round(min(frame_means), 4), round(max(frame_means), 4)]
     if bright_pixels:
         report.error(f"Dark TIFF contains {bright_pixels} pixels above {args.dark_max_pixel} ADU")
     means = {ch: float(np.mean(by_channel[ch])) for ch in channels if by_channel[ch]}
@@ -353,14 +362,18 @@ def check_dark_images(epoch: Path, rows: list[FrameRow], channels: list[int], ar
         spread = max(means.values()) - min(means.values())
         report.metrics["dark_channel_mean_spread_adu"] = round(spread, 4)
         if spread > args.max_dark_channel_mean_spread:
-            report.error(
-                f"Dark channel mean spread {spread:.3f} ADU exceeds {args.max_dark_channel_mean_spread:g} ADU"
-            )
+            report.error(f"Dark channel mean spread {spread:.3f} ADU exceeds {args.max_dark_channel_mean_spread:g} ADU")
 
 
 def classify_science_image(
-    image: np.ndarray, channel: int, channels: list[int], templates: np.ndarray,
-    reference_shape: tuple[int, int], margin_threshold: float, file: Path, page_index: int,
+    image: np.ndarray,
+    channel: int,
+    channels: list[int],
+    templates: np.ndarray,
+    reference_shape: tuple[int, int],
+    margin_threshold: float,
+    file: Path,
+    page_index: int,
     report: Report,
 ) -> tuple[bool, bool, dict | None]:
     if image.shape != reference_shape:
@@ -376,16 +389,20 @@ def classify_science_image(
     margin = float(scores[ranking[-1]] - scores[ranking[-2]]) if len(channels) > 1 else 1.0
     mismatch, ambiguous = predicted != channel, margin < margin_threshold
     example = (
-        {"file": str(file), "page": page_index, "labeled": channel, "predicted": predicted,
-         "margin": round(margin, 4)}
-        if mismatch or ambiguous else None
+        {"file": str(file), "page": page_index, "labeled": channel, "predicted": predicted, "margin": round(margin, 4)}
+        if mismatch or ambiguous
+        else None
     )
     return mismatch, ambiguous, example
 
 
 def report_spectral_results(
-    templates: np.ndarray | None, mismatches: int, ambiguous: int, examples: list[dict],
-    margin_threshold: float, report: Report,
+    templates: np.ndarray | None,
+    mismatches: int,
+    ambiguous: int,
+    examples: list[dict],
+    margin_threshold: float,
+    report: Report,
 ) -> None:
     if templates is None:
         report.warn("Spectral assignment skipped explicitly; image labels were checked only for sequence/counts")
@@ -400,8 +417,13 @@ def report_spectral_results(
 
 
 def check_science_images(
-    epoch: Path, rows: list[FrameRow], channels: list[int], templates: np.ndarray | None,
-    reference_shape: tuple[int, int] | None, args, report: Report,
+    epoch: Path,
+    rows: list[FrameRow],
+    channels: list[int],
+    templates: np.ndarray | None,
+    reference_shape: tuple[int, int] | None,
+    args,
+    report: Report,
 ) -> None:
     counts = Counter(row.channel for row in rows)
     mismatches = 0
@@ -431,8 +453,15 @@ def check_science_images(
                         if templates is None:
                             continue
                         mismatch, uncertain, example = classify_science_image(
-                            image, channel, channels, templates, reference_shape,
-                            args.min_spectral_margin, file, pages - len(stack.pages) + page.index, report,
+                            image,
+                            channel,
+                            channels,
+                            templates,
+                            reference_shape,
+                            args.min_spectral_margin,
+                            file,
+                            pages - len(stack.pages) + page.index,
+                            report,
                         )
                         mismatches += mismatch
                         ambiguous += uncertain
@@ -495,21 +524,36 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path, help="Refactored HSFP session root or one fib/hsfp_* epoch")
     spectral = parser.add_mutually_exclusive_group(required=True)
-    spectral.add_argument("--reference-epoch", type=Path, help="Independently validated epoch on the same optical setup")
+    spectral.add_argument(
+        "--reference-epoch", type=Path, help="Independently validated epoch on the same optical setup"
+    )
     spectral.add_argument("--skip-spectral", action="store_true", help="Report spectral assignment as unchecked")
-    parser.add_argument("--require-frame-index", action="store_true", help="Fail if the new main CSV FrameIndex is absent")
+    parser.add_argument(
+        "--require-frame-index", action="store_true", help="Fail if the new main CSV FrameIndex is absent"
+    )
     parser.add_argument("--expected-dark-frames", type=int, default=200)
     parser.add_argument("--dark-max-pixel", type=int, default=500, help="Maximum permitted dark pixel value in ADU")
-    parser.add_argument("--max-dark-channel-mean-spread", type=float, default=1.0, help="ADU spread across channel means")
-    parser.add_argument("--period-tolerance-us", type=float, default=100, help="Tolerance per camera/Harp frame interval")
+    parser.add_argument(
+        "--max-dark-channel-mean-spread", type=float, default=1.0, help="ADU spread across channel means"
+    )
+    parser.add_argument(
+        "--period-tolerance-us", type=float, default=100, help="Tolerance per camera/Harp frame interval"
+    )
     parser.add_argument("--min-spectral-margin", type=float, default=0.05)
     parser.add_argument("--template-samples", type=int, default=12, help="Reference frames sampled per channel")
     parser.add_argument("--json", action="store_true", help="Print machine-readable report to stdout")
     args = parser.parse_args(argv)
-    if args.expected_dark_frames < 1 or args.template_samples < 1 or any(
-        value < 0 for value in (
-            args.period_tolerance_us, args.dark_max_pixel, args.max_dark_channel_mean_spread,
-            args.min_spectral_margin,
+    if (
+        args.expected_dark_frames < 1
+        or args.template_samples < 1
+        or any(
+            value < 0
+            for value in (
+                args.period_tolerance_us,
+                args.dark_max_pixel,
+                args.max_dark_channel_mean_spread,
+                args.min_spectral_margin,
+            )
         )
     ):
         parser.error("counts must be positive and thresholds must be nonnegative")

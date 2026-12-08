@@ -73,8 +73,9 @@ def write_epoch(path: Path, *, leak: bool = False, swap_images: bool = False) ->
         )
     with (path / "SoftwareEvents/Lasers.jsonl").open("w") as stream:
         for channel in (1, 2):
-            event = {"data": {"device": "laser", "command": "GetState", "channel": channel,
-                              "value": {"Emission": True}}}
+            event = {
+                "data": {"device": "laser", "command": "GetState", "channel": channel, "value": {"Emission": True}}
+            }
             stream.write(json.dumps(event) + "\n")
 
 
@@ -91,10 +92,17 @@ class CheckRecordingTests(unittest.TestCase):
     def check(self) -> dict:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            code = main([
-                str(self.epoch), "--reference-epoch", str(self.reference),
-                "--require-frame-index", "--expected-dark-frames", "4", "--json",
-            ])
+            code = main(
+                [
+                    str(self.epoch),
+                    "--reference-epoch",
+                    str(self.reference),
+                    "--require-frame-index",
+                    "--expected-dark-frames",
+                    "4",
+                    "--json",
+                ]
+            )
         return code, json.loads(output.getvalue())[0]
 
     def test_complete_recording_passes(self):
