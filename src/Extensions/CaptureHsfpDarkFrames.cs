@@ -1,4 +1,3 @@
-using AllenNeuralDynamics.HamamatsuCamera.Models;
 using BFC.ObisLaser;
 using Bonsai;
 using Newtonsoft.Json.Linq;
@@ -41,7 +40,7 @@ public sealed class HsfpDarkCaptureAction
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Before experiment logging, saves camera-only frames in fib/hsfp_<datetime>/dark-frames. Laser emission is disabled and verified before capture, then enabled and verified before logging. Source1 = StartExperimentRequest; Source2 = CameraFrames; Source3 = Lasers; Source4 = LaserReplies; Source5 = fib path; Source6 = EndExperiment.")]
+[Description("Before experiment logging, saves camera-only frames with their paired Harp times in fib/hsfp_<datetime>/dark_frames. Laser emission is disabled and verified before capture, then enabled and verified before logging. Source1 = StartExperimentRequest; Source2 = HsfpFrames; Source3 = Lasers; Source4 = LaserReplies; Source5 = fib path; Source6 = EndExperiment.")]
 public class CaptureHsfpDarkFrames
 {
     public CaptureHsfpDarkFrames()
@@ -54,7 +53,7 @@ public class CaptureHsfpDarkFrames
 
     public IObservable<HsfpDarkCaptureAction> Process(
         IObservable<Unit> start,
-        IObservable<IFrameContainer> cameraFrames,
+        IObservable<HsfpFrame> frames,
         IObservable<HsfpLaser[]> lasers,
         IObservable<HsfpLaserReply> laserReplies,
         IObservable<string> fibPath,
@@ -63,7 +62,7 @@ public class CaptureHsfpDarkFrames
         return Observable.Create<HsfpDarkCaptureAction>(observer =>
         {
             var run = new CaptureRun(observer, FrameCount);
-            return run.Subscribe(start, cameraFrames, lasers, laserReplies, fibPath, end);
+            return run.Subscribe(start, frames, lasers, laserReplies, fibPath, end);
         });
     }
 
@@ -98,7 +97,7 @@ public class CaptureHsfpDarkFrames
 
         public IDisposable Subscribe(
             IObservable<Unit> start,
-            IObservable<IFrameContainer> cameraFrames,
+            IObservable<HsfpFrame> frames,
             IObservable<HsfpLaser[]> lasers,
             IObservable<HsfpLaserReply> laserReplies,
             IObservable<string> fibPath,
@@ -106,11 +105,11 @@ public class CaptureHsfpDarkFrames
         {
             subscriptions.Add(lasers.Subscribe(value => { lock (gate) foundLasers = value; }, error => { lock (gate) Fail(error); }));
             subscriptions.Add(fibPath.Subscribe(value => { lock (gate) path = value; }, error => { lock (gate) Fail(error); }));
-            subscriptions.Add(cameraFrames.Subscribe(container =>
+            subscriptions.Add(frames.Subscribe(frame =>
             {
                 lock (gate)
                 {
-                    try { OnFrame(container); }
+                    try { OnFrame(frame); }
                     catch (Exception error) { Fail(error); }
                 }
             }, error => { lock (gate) Fail(error); }));
@@ -225,13 +224,13 @@ public class CaptureHsfpDarkFrames
 
         void StartDarkCapture()
         {
-            var directory = Path.Combine(path, "dark-frames");
+            var directory = Path.Combine(path, "dark_frames");
             if (Directory.Exists(directory)) throw new IOException("Dark-frame folder already exists: " + directory);
             Directory.CreateDirectory(directory);
-            metadata = new StreamWriter(new FileStream(Path.Combine(directory, "frame_metadata.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
-            metadata.WriteLine("DarkFrameIndex,FrameCounter,Timestamp");
+            metadata = new StreamWriter(new FileStream(Path.Combine(directory, "dark_frame_metadata.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+            metadata.WriteLine("DarkFrameIndex,FrameCounter,Timestamp,Seconds,Channel");
             tiffFrames = new Subject<IplImage>();
-            tiffSubscription = new TiffWriter { FileName = Path.Combine(directory, "frame.tiff"), Overwrite = false }
+            tiffSubscription = new TiffWriter { FileName = Path.Combine(directory, "dark_frame.tiff"), Overwrite = false }
                 .Process(tiffFrames).Subscribe(_ => { }, error => writerError = error);
             saved = 0;
             phase = Phase.Arming;
@@ -289,14 +288,13 @@ public class CaptureHsfpDarkFrames
             }
         }
 
-        void OnFrame(IFrameContainer container)
+        void OnFrame(HsfpFrame frame)
         {
             if (phase != Phase.Capturing) return;
-            var frame = container as Frame;
             if (frame == null) return;
             tiffFrames.OnNext(frame.Image);
             if (writerError != null) throw writerError;
-            metadata.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2:R}", saved, frame.FrameCounter, frame.Timestamp));
+            metadata.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2:R},{3:R},{4}", saved, frame.FrameCounter, frame.Timestamp, frame.Seconds, frame.Channel));
             saved++;
             if (saved != frameCount) return;
             phase = Phase.Draining;

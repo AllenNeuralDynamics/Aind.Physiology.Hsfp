@@ -15,7 +15,7 @@
             <Expression xsi:type="SubscribeSubject">
               <Name>StartExperimentRequest</Name>
             </Expression>
-            <Expression xsi:type="SubscribeSubject"><Name>CameraFrames</Name></Expression>
+            <Expression xsi:type="SubscribeSubject"><Name>HsfpFrames</Name></Expression>
             <Expression xsi:type="SubscribeSubject"><Name>Lasers</Name></Expression>
             <Expression xsi:type="SubscribeSubject"><Name>LaserReplies</Name></Expression>
             <Expression xsi:type="SubscribeSubject"><Name>LoggingRootPath</Name></Expression>
