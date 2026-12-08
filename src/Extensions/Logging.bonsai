@@ -552,7 +552,7 @@
                           <io:Overwrite>false</io:Overwrite>
                           <io:Suffix>None</io:Suffix>
                           <io:IncludeHeader>true</io:IncludeHeader>
-                          <io:Selector>FrameCounter,Timestamp,Seconds,Channel,ChannelFrameCounter</io:Selector>
+                          <io:Selector>FrameIndex,FrameCounter,Timestamp,Seconds,Channel,ChannelFrameCounter</io:Selector>
                         </Expression>
                         <Expression xsi:type="Combinator">
                           <Combinator xsi:type="p6:CreateHsfpFrameMetadata" />

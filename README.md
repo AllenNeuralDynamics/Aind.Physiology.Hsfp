@@ -72,7 +72,7 @@ Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
-| `frame_metadata.csv` | `FrameCounter`, `Timestamp`, `Seconds` and `Channel` of every frame |
+| `frame_metadata.csv` | Zero-based `FrameIndex` across the epoch, camera `FrameCounter` and `Timestamp`, Harp `Seconds`, `Channel`, and zero-based `ChannelFrameCounter` within each channel |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |
 | `regions.json` | ROIs at the start of the acquisition |
@@ -86,6 +86,16 @@ from aind_physiology_hsfp.data_contract import dataset
 
 frames = dataset("path/to/hsfp_<datetime>")["channel_1"].read().get_frames([0, 1, 2])
 ```
+
+### Check a recording
+
+From the repository root, run the read-only checker on one epoch or a session root:
+
+```powershell
+python scripts/check_recording.py "path/to/session/fib/hsfp_<datetime>" --reference-epoch "path/to/known-good/hsfp_<datetime>" --require-frame-index
+```
+
+The reference must be an independently verified epoch from the same optical setup; the checker uses its image spectra to detect channel-label shifts. Use `--skip-spectral` explicitly when no reference is available; the report then marks spectral assignment unchecked. For recordings made before `FrameIndex` was added, omit `--require-frame-index`. The checker needs NumPy and tifffile, plus imagecodecs when the TIFFs use LZW compression. It checks the saved rig timing, camera counters, Harp times, channel order, TIFF/CSV counts, dark-frame pixel levels and channel means, applied camera readback, start/end events, laser emission readbacks, and (with a reference) every experiment image's spectral assignment. The default dark checks expect 200 frames, pixels no brighter than 500 ADU, and no more than 1 ADU spread among channel means; the CLI exposes these thresholds for other configurations.
 
 ## 🔄 Regenerating schemas
 
