@@ -10,8 +10,8 @@
           "type": "string"
         },
         "version": {
-          "const": "0.1.0",
-          "default": "0.1.0",
+          "const": "0.1.1",
+          "default": "0.1.1",
           "title": "Version",
           "type": "string"
         },
@@ -97,8 +97,8 @@
           "description": "Parameters of the task"
         },
         "version": {
-          "const": "0.1.0",
-          "default": "0.1.0",
+          "const": "0.1.1",
+          "default": "0.1.1",
           "title": "Version",
           "type": "string"
         },

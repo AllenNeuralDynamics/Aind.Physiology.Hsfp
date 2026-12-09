@@ -1,6 +1,6 @@
 {
   "aind_behavior_services_pkg_version": "0.13.9",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "computer_name": "test_computer",
   "rig_name": "HSFP-1",
   "data_directory": "C:/data",

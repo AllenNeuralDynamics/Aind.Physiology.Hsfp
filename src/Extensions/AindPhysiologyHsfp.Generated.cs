@@ -42,7 +42,7 @@ namespace AindPhysiologyHsfp
         public AindPhysioHsfpRig()
         {
             _aindBehaviorServicesPkgVersion = "0.13.9";
-            _version = "0.1.0";
+            _version = "0.1.1";
             _camera = new HsfpCamera();
             _cuttlefish = new HarpCuttlefish();
             _channels = new CuttlefishChannels();
@@ -295,7 +295,7 @@ namespace AindPhysiologyHsfp
         {
             _name = "AindPhysioHsfp";
             _description = "";
-            _version = "0.1.0";
+            _version = "0.1.1";
         }
     
         protected AindPhysioHsfpTaskLogic(AindPhysioHsfpTaskLogic other)

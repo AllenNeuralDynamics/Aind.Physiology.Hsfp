@@ -11,7 +11,7 @@ authors = [
 ]
 license = "MIT"
 requires-python = ">=3.11"
-version = "0.1.0"
+version = "0.1.1"
 readme = { file = "README.md", content-type = "text/markdown" }
 classifiers = ["Programming Language :: Python :: 3.11", "License :: OSI Approved :: MIT License", "Operating System :: Microsoft :: Windows"]
 dependencies = ["aind_behavior_services>=0.13.9", "pydantic-settings"]
