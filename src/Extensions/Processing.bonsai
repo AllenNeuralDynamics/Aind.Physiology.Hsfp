@@ -60,15 +60,11 @@
             <Expression xsi:type="rx:BehaviorSubject">
               <Name>AcquisitionHealth</Name>
             </Expression>
-            <Expression xsi:type="SubscribeSubject">
-              <Name>StartAcquisition</Name>
-            </Expression>
           </Nodes>
           <Edges>
             <Edge From="0" To="3" Label="Source1" />
             <Edge From="1" To="2" Label="Source1" />
             <Edge From="2" To="3" Label="Source2" />
-            <Edge From="5" To="3" Label="Source3" />
             <Edge From="3" To="4" Label="Source1" />
           </Edges>
         </Workflow>
