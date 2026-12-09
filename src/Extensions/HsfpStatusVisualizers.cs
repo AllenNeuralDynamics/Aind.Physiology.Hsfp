@@ -138,10 +138,8 @@ public class HsfpHealthVisualizer
             health != null ? string.Format("{0:F1} Hz", rate) : "-", health == null ? HsfpUi.Muted : rateOk ? HsfpUi.Good : HsfpUi.Warning, size);
         ImGui.SameLine();
         HsfpUi.Tile("##frames", "Frames received", health != null ? health.Frames.ToString("N0") : "-", new Vector4(1, 1, 1, 1), size);
-        HsfpUi.Tile("##dropped", "Dropped frames", health != null ? health.DroppedFrames.ToString("N0") : "-", CountColor(health, health != null ? health.DroppedFrames : 0), size);
-        ImGui.SameLine();
-        HsfpUi.Tile("##sequence", "Channel sequence errors", health != null ? health.SequenceErrors.ToString("N0") : "-", CountColor(health, health != null ? health.SequenceErrors : 0), size);
-        ImGui.SetItemTooltip("Frames whose light source does not follow the previous frame's. A non-zero count means frames may be assigned to the wrong channel.");
+        HsfpUi.Tile("##dropped", "Dropped frames", health != null ? health.DroppedFrames.ToString("N0") : "-", CountColor(health, health != null ? health.DroppedFrames : 0), new Vector2(width * 2f + spacing, size.Y));
+        ImGui.SetItemTooltip("Gaps in the camera frame counter within a trigger run.");
 
         HsfpUi.Tile("##sync", "Harp clock", sync.Summary, sync.IsSynchronized ? HsfpUi.Good : HsfpUi.Bad, new Vector2(width * 2f + spacing, size.Y));
         ImGui.SetItemTooltip(sync.Describe() + " Read from the IS_SYNCHRONIZED bit of the cuTTLefish R_HEARTBEAT register, sent once per second.");
