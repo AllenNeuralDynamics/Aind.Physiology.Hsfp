@@ -19,11 +19,11 @@
         <Workflow>
           <Nodes>
             <Expression xsi:type="SubscribeSubject">
-              <Name>LoggingRootPath</Name>
+              <Name>SegmentSuffix</Name>
             </Expression>
             <Expression xsi:type="scr:ExpressionTransform">
-              <scr:Name>DateTime.Now</scr:Name>
-              <scr:Expression>DateTime.Now.ToString("yyyy-MM-ddTHHmmss")</scr:Expression>
+              <scr:Name>Use reserved segment suffix</scr:Name>
+              <scr:Expression>it</scr:Expression>
             </Expression>
             <Expression xsi:type="Combinator">
               <Combinator xsi:type="rx:Take">
@@ -552,7 +552,7 @@
                           <io:Overwrite>false</io:Overwrite>
                           <io:Suffix>None</io:Suffix>
                           <io:IncludeHeader>true</io:IncludeHeader>
-                          <io:Selector>FrameCounter,Timestamp,Seconds,Channel,ChannelFrameCounter</io:Selector>
+                          <io:Selector>FrameIndex,FrameCounter,Timestamp,Seconds,Channel,ChannelFrameCounter</io:Selector>
                         </Expression>
                         <Expression xsi:type="Combinator">
                           <Combinator xsi:type="p6:CreateHsfpFrameMetadata" />

@@ -24,6 +24,24 @@ def test_maps_one_stream_per_epoch(session_root, instrument_path, make_epoch, se
     assert acquisition.acquisition_end_time == session_start + timedelta(minutes=6)
 
 
+def test_epoch_code_uses_saved_launch_revision(session_root, instrument_path, make_epoch, session_start):
+    import json
+    import shutil
+
+    make_epoch(session_root, session_start + timedelta(minutes=5))
+    for index, epoch in enumerate(sorted((session_root / "fib").glob("hsfp_*"))):
+        source = session_root / f"fib/launcher_sources/run{index}"
+        source.mkdir(parents=True)
+        shutil.copyfile(REPOSITORY / ".bonsai/Bonsai.config", source / "Bonsai.config")
+        (epoch / "Logs/launcher_source.json").write_text(json.dumps({
+            "source_directory": source.relative_to(session_root).as_posix(),
+            "acquisition_code": {"commit_hash": chr(ord("a") + index) * 40, "python_version": "3.12.4"},
+        }))
+    streams = _map(session_root, instrument_path).data_streams
+    assert [stream.code[0].commit_hash for stream in streams] == ["a" * 40, "b" * 40]
+    assert [stream.code[1].language_version for stream in streams] == ["3.12.4", "3.12.4"]
+
+
 def test_stream_configuration(session_root, instrument_path):
     stream = _map(session_root, instrument_path).data_streams[0]
     lasers = [c for c in stream.configurations if isinstance(c, LaserConfig)]
@@ -39,6 +57,70 @@ def test_stream_configuration(session_root, instrument_path):
     parameters = stream.code[0].parameters["hsfp"]
     assert parameters["imaging"]["sampling_strategy"]["frame_rate"] == pytest.approx(150)
     assert parameters["intended_measurements_by_fiber"]["Fiber_0"]["green"] == "dopamine"
+    assert parameters["configured_trigger_timing"]["camera_channel"] == 0
+    assert parameters["configured_trigger_timing"]["timing"]["frame_period_us"] == 6667
+    assert set(parameters["configured_trigger_timing"]["light_source_pwm_by_channel"]) == {
+        "1", "2", "3", "4", "5"
+    }
+
+
+def test_local_timezone_and_fixed_mouse_platform(session_root, instrument_path):
+    acquisition = AindAcquisitionDataMapper(
+        data_path=session_root,
+        repository_path=REPOSITORY,
+        instrument_path=instrument_path,
+        acquisition_type="HSFP",
+        site_timezone="America/Los_Angeles",
+    ).map()
+    assert str(acquisition.acquisition_start_tz) == "America/Los_Angeles"
+    assert acquisition.acquisition_start_time.utcoffset() == timedelta(hours=-7)
+    assert acquisition.subject_details.mouse_platform_name == "mouse_tube_foraging"
+
+
+def test_dark_capture_is_associated_with_epoch_stream(session_root, instrument_path):
+    import numpy as np
+    import tifffile
+
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    dark = epoch / "dark_frames"
+    dark.mkdir()
+    tifffile.imwrite(dark / "dark_frame.tiff", np.zeros((200, 4, 6), dtype=np.uint16), photometric="minisblack")
+    rows = ["DarkFrameIndex,FrameCounter,Timestamp,Seconds,Channel"]
+    rows.extend(f"{i},{1000+i},{i/150:.9f},{i/150:.9f},{i%5+1}" for i in range(200))
+    (dark / "dark_frame_metadata.csv").write_text("\n".join(rows) + "\n")
+    mapped = _map(session_root, instrument_path)
+    assert len(mapped.data_streams) == 1
+    captured = mapped.data_streams[0].code[0].parameters["hsfp"]["dark_capture"]
+    assert captured["status"] == "current"
+    assert captured["frame_count"] == 200
+    assert captured["scheduled_channel_counts"] == {str(i): 40 for i in range(1, 6)}
+    assert captured["image_path"].endswith("dark_frames/dark_frame.tiff")
+
+
+def test_calibration_uses_only_confirmed_cords_and_targets(session_root, instrument_path):
+    import json
+
+    from aind_physiology_hsfp.task_logic import AindPhysioHsfpTaskLogic
+
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    session_path = epoch / "Logs/session_input.json"
+    session = json.loads(session_path.read_text())
+    session["subject"] = "calibration"
+    session_path.write_text(json.dumps(session))
+    (epoch / "Logs/task_input.json").write_text(AindPhysioHsfpTaskLogic().model_dump_json())
+    with pytest.raises(ValueError, match="operator-confirmed patch cord targets"):
+        _map(session_root, instrument_path)
+    (epoch / "Logs/calibration_patch_cords.json").write_text(
+        json.dumps({"cords": [{"patch_cord": 1, "target": "fluorescence reference slide"}]})
+    )
+    stream = _map(session_root, instrument_path).data_streams[0]
+    cords = [config for config in stream.configurations if isinstance(config, PatchCordConfig)]
+    assert [cord.device_name for cord in cords] == ["Mono Fiber-optic Patch Cord 1"]
+    assert cords[0].channels[0].channel_name == "Calibration_Cord_1_405"
+    assert stream.code[0].parameters["hsfp"]["calibration_patch_cords"] == [
+        {"patch_cord": 1, "target": "fluorescence reference slide"}
+    ]
+    assert stream.code[0].parameters["hsfp"]["intended_measurements_by_fiber"] == {}
 
 
 def test_without_instrument_power_is_unset(session_root):

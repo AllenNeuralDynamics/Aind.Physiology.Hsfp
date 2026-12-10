@@ -77,6 +77,19 @@ class TiffStack(DataStream[TiffStackReader, FilePathBaseParam]):
         return TiffStackReader(files=files)
 
 
+class DarkTiff(DataStream[TiffStackReader, FilePathBaseParam]):
+    """One multi-page TIFF of camera-only dark exposures."""
+
+    make_params = FilePathBaseParam
+
+    @staticmethod
+    def _reader(params: FilePathBaseParam) -> TiffStackReader:
+        path = Path(params.path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Dark TIFF {path} does not exist.")
+        return TiffStackReader(files=[path])
+
+
 def _channel_stream(root: Path, channel: int) -> DataStream:
     return TiffStack(
         f"channel_{channel}",
@@ -114,10 +127,29 @@ def dataset(root: os.PathLike, channels: Sequence[int] | None = None) -> Dataset
         name="hsfp",
         data_streams=[
             *[_channel_stream(root, channel) for channel in channels],
+            DataStreamCollection(
+                name="dark_frames",
+                description="Camera-only exposures before the experiment, with all laser emission off. Channel is the "
+                "scheduled cuTTLefish laser channel, not an illuminated exposure.",
+                data_streams=[
+                    DarkTiff(
+                        "dark_frame",
+                        reader_params=DarkTiff.make_params(path=root / "dark_frames/dark_frame.tiff"),
+                        description="The 200 camera-only dark images, in DarkFrameIndex order.",
+                    ),
+                    csv.Csv(
+                        "dark_frame_metadata",
+                        reader_params=csv.CsvParams(path=root / "dark_frames/dark_frame_metadata.csv", delimiter=","),
+                        description="DarkFrameIndex, original camera FrameCounter and Timestamp, Harp Seconds, "
+                        "and scheduled cuTTLefish Channel for each dark image.",
+                    ),
+                ],
+            ),
             csv.Csv(
                 "frame_metadata",
                 reader_params=csv.CsvParams(path=root / "frame_metadata.csv", delimiter=","),
-                description="One row per frame, for all channels: camera frame counter (FrameCounter), camera "
+                description="One row per frame, for all channels: zero-based index in this epoch (FrameIndex), camera "
+                "frame counter (FrameCounter), camera "
                 "timestamp (Timestamp), harp time of the light source trigger (Seconds), cuTTLefish channel of the "
                 "light source (Channel), and index of the frame among the frames of its channel, from 0 "
                 "(ChannelFrameCounter), i.e. its index in the channel's TIFF stack.",

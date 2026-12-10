@@ -60,3 +60,18 @@ def test_contract_without_rig_uses_default_channels(tmp_path):
 def test_camera_settings(session_root):
     epoch = next((session_root / "fib").glob("hsfp_*"))
     assert dataset(epoch)["camera_settings"].read()["source"] == "dcam_applied_readback"
+
+
+def test_dark_frame_reader(tmp_path):
+    import numpy as np
+    import tifffile
+
+    dark = tmp_path / "dark_frames"
+    dark.mkdir()
+    tifffile.imwrite(dark / "dark_frame.tiff", np.arange(24, dtype=np.uint16).reshape(2, 3, 4),
+                     photometric="minisblack")
+    (dark / "dark_frame_metadata.csv").write_text("DarkFrameIndex,FrameCounter\n0,10\n1,11\n")
+    reader = dataset(tmp_path)["dark_frames"]["dark_frame"].read()
+    assert reader.number_of_frames == 2
+    assert int(reader.get_frames([1])[0][0, 0]) == 12
+    assert len(dataset(tmp_path)["dark_frames"]["dark_frame_metadata"].read()) == 2

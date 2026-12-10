@@ -65,12 +65,14 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 ## 📁 Data
 
+Before each acquisition, 200 camera-only frames are saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/dark_frames/`. The workflow verifies that every OBIS laser reports emission off before capturing them, then verifies emission on before starting the experiment loggers. The dark-frame folder contains `dark_frame.tiff` and `dark_frame_metadata.csv` (`DarkFrameIndex`, the original camera `FrameCounter` and `Timestamp`, and `Seconds` and `Channel` from the paired cuTTLefish rising-edge event). `Channel` identifies the laser scheduled for that exposure even though its emission is off.
+
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
-| `frame_metadata.csv` | `FrameCounter`, `Timestamp`, `Seconds` and `Channel` of every frame |
+| `frame_metadata.csv` | Zero-based `FrameIndex` across the epoch, camera `FrameCounter` and `Timestamp`, Harp `Seconds`, `Channel`, and zero-based `ChannelFrameCounter` within each channel |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |
 | `regions.json` | ROIs at the start of the acquisition |
@@ -83,7 +85,28 @@ The layout is formalized as a [contraqctor](https://github.com/AllenNeuralDynami
 from aind_physiology_hsfp.data_contract import dataset
 
 frames = dataset("path/to/hsfp_<datetime>")["channel_1"].read().get_frames([0, 1, 2])
+dark = dataset("path/to/hsfp_<datetime>")["dark_frames"]["dark_frame"].read().get_frames([0, 1])
 ```
+
+The Acquisition mapper associates dark TIFF/CSV paths, original counters and timestamps with the epoch's FIB
+data stream under `code[0].parameters["hsfp"]["dark_capture"]`; dark capture is not a separate Acquisition stream.
+The mapper records configured PWM timing from `Rig.timing` and channel-to-laser serial identity from `Rig.channels`.
+When a Rig light-source power is unset, `LaserConfig.power` comes from the latest calibration of that serial-matched
+laser in the saved Instrument; live `GetPower` laser-output readbacks remain in `SoftwareEvents/Lasers.jsonl`.
+When launched by clabe, `acquisition_start_tz` is the acquisition computer's IANA timezone captured at launch.
+Standalone mapping can supply `--site-timezone`; leaving it unset retains UTC event times. For calibration, the
+launcher saves operator-selected active patch cords and their target descriptions in
+`Logs/calibration_patch_cords.json` within each epoch. The mapper requires this file and does not infer a fiber implant.
+
+### Check a recording
+
+From the repository root, run the read-only checker on one epoch or a session root:
+
+```powershell
+python scripts/check_recording.py "path/to/session/fib/hsfp_<datetime>" --reference-epoch "path/to/known-good/hsfp_<datetime>" --require-frame-index
+```
+
+The reference must be an independently verified epoch from the same optical setup; the checker uses its image spectra to detect channel-label shifts. Use `--skip-spectral` explicitly when no reference is available; the report then marks spectral assignment unchecked. For recordings made before `FrameIndex` was added, omit `--require-frame-index`. The checker needs NumPy and tifffile, plus imagecodecs when the TIFFs use LZW compression. It checks the saved rig timing, camera counters, Harp times, channel order, TIFF/CSV counts, dark-frame pixel levels and channel means, applied camera readback, start/end events, laser emission readbacks, and (with a reference) every experiment image's spectral assignment. The default dark checks expect 200 frames, pixels no brighter than 500 ADU, and no more than 1 ADU spread among channel means; the CLI exposes these thresholds for other configurations.
 
 ## 🔄 Regenerating schemas
 

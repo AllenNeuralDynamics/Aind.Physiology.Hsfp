@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <!-- Keep SDK builds within the syntax supported by Bonsai's script compiler. -->
-    <LangVersion>7.3</LangVersion>
+    <!-- Bonsai's local extension compiler supports C# 5; enforce the same syntax in SDK builds. -->
+    <LangVersion>5</LangVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
