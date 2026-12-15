@@ -441,7 +441,7 @@ public class CreateHsfpLaserMessages
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Sends the command of each light source to its laser, with one Device per laser port, and emits the replies of each light source's laser. Readout commands may also address the laser box of the laser; they are sent one at a time per port, each after the reply to the previous one, and their replies are flagged. Source1 = HsfpLaserCommand; Source2 = the lasers found. Emission is turned off when the workflow stops.")]
+[Description("Turns on each found OBIS laser, then routes commands with one Device per laser port and emits the replies. Readout commands may also address a laser box; they are sent one at a time per port and their replies are flagged. Source1 = HsfpLaserCommand; Source2 = the lasers found. Emission is turned off when the workflow stops.")]
 public class HsfpLaserRouter
 {
     /// <summary>
@@ -453,6 +453,7 @@ public class HsfpLaserRouter
         public readonly object Gate = new object();
         public readonly Subject<ObisCommand> Commands = new Subject<ObisCommand>();
         public readonly List<HsfpLaserCommand> Readout = new List<HsfpLaserCommand>();
+        public readonly List<ObisCommand> Startup = new List<ObisCommand>();
         public HsfpLaserCommand InFlight;
 
         // Called with Gate held. A readout command already waiting with the same text for the same light source and
@@ -493,14 +494,28 @@ public class HsfpLaserRouter
                 subscriptions.Add(new Device { PortName = group.Key }.Process(port.Commands).Subscribe(reply =>
                 {
                     HsfpLaserCommand readout = null;
+                    bool startup = false;
                     lock (port.Gate)
                     {
+                        var startupCommand = port.Startup.Find(command => ReferenceEquals(command, reply.Command));
+                        if (startupCommand != null)
+                        {
+                            port.Startup.Remove(startupCommand);
+                            startup = true;
+                        }
                         if (port.InFlight != null && ReferenceEquals(port.InFlight.Command, reply.Command))
                         {
                             readout = port.InFlight;
                             port.InFlight = null;
                             port.SendNextReadout();
                         }
+                    }
+                    if (startup && !reply.IsSuccess)
+                    {
+                        observer.OnError(new InvalidOperationException(
+                            string.Format("Could not turn on OBIS laser on {0}, channel {1}: {2}", group.Key, reply.Command.Channel, reply.Error.Message),
+                            reply.Error));
+                        return;
                     }
                     int channel;
                     if (readout != null) observer.OnNext(new HsfpLaserReply(readout.Channel, reply, true));
@@ -522,6 +537,17 @@ public class HsfpLaserRouter
                 if (command.Command.Channel != laser.LaserChannel) return;
                 lock (port.Gate) port.Commands.OnNext(command.Command);
             }, observer.OnError));
+            foreach (var laser in set)
+            {
+                var port = ports[laser.PortName];
+                var enable = new SetEmission { Enabled = true }.CreateCommand(laser.LaserChannel);
+                lock (port.Gate)
+                {
+                    port.Startup.Add(enable);
+                    port.Commands.OnNext(enable);
+                    port.Commands.OnNext(new GetState().CreateCommand(laser.LaserChannel));
+                }
+            }
             return subscriptions;
         })).Switch();
     }
