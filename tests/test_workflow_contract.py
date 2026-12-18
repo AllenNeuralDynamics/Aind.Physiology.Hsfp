@@ -70,7 +70,10 @@ def test_launcher_properties_resolve_to_the_correct_leaf(name, target):
 
 
 def test_every_workflow_is_acyclic_and_nested_groups_accept_data_inputs():
-    for path in (REPOSITORY / "src").rglob("*.bonsai"):
+    # Bonsai creates src/.bonsai as an implementation directory on Windows; it
+    # may be unreadable to the test process and is not part of our workflows.
+    source = REPOSITORY / "src"
+    for path in [*source.glob("*.bonsai"), *(source / "Extensions").rglob("*.bonsai")]:
         root = E.parse(path).getroot()
         for graph in root.findall(".//b:Workflow", NS):
             nodes, edges = graph.find("b:Nodes", NS), graph.find("b:Edges", NS)
