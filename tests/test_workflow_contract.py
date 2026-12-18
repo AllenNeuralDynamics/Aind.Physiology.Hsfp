@@ -16,6 +16,12 @@ def workflow():
     return E.parse(REPOSITORY / "src/main.bonsai").getroot().find("b:Workflow", NS)
 
 
+def workflow_files(source: Path):
+    """Yield project workflows, excluding Bonsai's generated .bonsai directory."""
+    candidates = [*source.glob("*.bonsai"), *(source / "Extensions").rglob("*.bonsai")]
+    return [path for path in candidates if path.name != ".bonsai" and path.is_file()]
+
+
 def named_group(nodes, name):
     return next(node for node in nodes if node.findtext("b:Name", namespaces=NS) == name)
 
@@ -70,10 +76,7 @@ def test_launcher_properties_resolve_to_the_correct_leaf(name, target):
 
 
 def test_every_workflow_is_acyclic_and_nested_groups_accept_data_inputs():
-    # Bonsai creates src/.bonsai as an implementation directory on Windows; it
-    # may be unreadable to the test process and is not part of our workflows.
-    source = REPOSITORY / "src"
-    for path in [*source.glob("*.bonsai"), *(source / "Extensions").rglob("*.bonsai")]:
+    for path in workflow_files(REPOSITORY / "src"):
         root = E.parse(path).getroot()
         for graph in root.findall(".//b:Workflow", NS):
             nodes, edges = graph.find("b:Nodes", NS), graph.find("b:Edges", NS)
@@ -101,6 +104,15 @@ def test_every_workflow_is_acyclic_and_nested_groups_accept_data_inputs():
                     assert len(incoming) <= len(inputs), f"{path}: group input capacity"
                 if node.get(XSI) in ("ExternalizedMapping", "SubscribeSubject", "WorkflowInput"):
                     assert not incoming, f"{path}: data input to a source-only node"
+
+
+def test_generated_bonsai_directory_is_not_a_workflow(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / ".bonsai").mkdir()
+    main = source / "main.bonsai"
+    main.write_text("<WorkflowBuilder />")
+    assert workflow_files(source) == [main]
 
 
 def test_sdk_dependencies_match_the_bonsai_runtime_configuration():
