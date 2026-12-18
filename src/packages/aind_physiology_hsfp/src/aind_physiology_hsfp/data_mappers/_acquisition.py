@@ -116,9 +116,14 @@ def camera_config(snapshot: dict) -> DetectorConfig:
 
 def _calibration(instrument: dict, name: str, fiber: int, input_mw: float) -> tuple[dict, float]:
     """Interpolate the latest measured curve for one laser and physical patch cord."""
-    location = f"fiber {fiber} tip"
+    location = f"patch cord {fiber} tip"
     matches = [c for c in instrument.get("calibrations", [])
                if c.get("device_name") == name and c.get("measured_at", "").lower() == location]
+    if not matches:
+        # Existing acquisition snapshots retain the label used when recorded.
+        location = f"fiber {fiber} tip"
+        matches = [c for c in instrument.get("calibrations", [])
+                   if c.get("device_name") == name and c.get("measured_at", "").lower() == location]
     if not matches:
         raise ValueError(f"No power calibration for active laser {name} at {location}")
     latest = max(matches, key=lambda c: datetime.fromisoformat(c["calibration_date"].replace("Z", "+00:00")))

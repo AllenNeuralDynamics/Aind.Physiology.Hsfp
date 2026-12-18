@@ -26,7 +26,7 @@ def test_swapped_connections_color_semantics_and_shared_camera(recording):
     assert len(stream.configurations) == 7
     lasers = [v for v in stream.configurations if v.device_name == "OBIS 405 LX"]
     assert lasers[0].power == pytest.approx(10.0)
-    assert lasers[0].power_measured_at == "fiber 0 tip"
+    assert lasers[0].power_measured_at == "patch cord 0 tip"
     assert cords[0].channels[0].light_sources[0].power == pytest.approx(10.0)
     assert cords[1].channels[0].light_sources[0].power == pytest.approx(5.0)
 

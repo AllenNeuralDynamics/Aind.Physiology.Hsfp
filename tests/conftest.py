@@ -31,7 +31,7 @@ def recording(tmp_path):
             continue
         for fiber in (0, 1):
             curve = dict(calibration)
-            curve["measured_at"] = f"fiber {fiber} tip"
+            curve["measured_at"] = f"patch cord {fiber} tip"
             curve["input"] = [1.0, 10.0, 20.0]
             curve["input_unit"] = "milliwatt"
             curve["output"] = [0.0, calibration["output"][0] / (fiber + 1), calibration["output"][0] * 2 / (fiber + 1)]
