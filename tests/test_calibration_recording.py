@@ -20,6 +20,7 @@ def test_calibration_generates_valid_subject_empty_procedures_and_acquisition(re
     session = CalibrationInput(
         experimenters=['Operator'],
         buffer_lasers=recorded_session.buffer_lasers,
+        laser_power_mw=recorded_session.laser_power_mw,
         configuration_confirmed=True,
     )
     assert canonical_name(session, datetime(2026, 10, 20, 19, 30, tzinfo=UTC)) == 'calibration_2026-10-20_12-30-00'

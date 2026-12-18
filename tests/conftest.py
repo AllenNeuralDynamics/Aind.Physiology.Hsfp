@@ -24,7 +24,21 @@ def recording(tmp_path):
     root = tmp_path / ".hsfp-pending-test"
     root.mkdir()
     (root / "metadata").mkdir()
-    shutil.copy2(Path(__file__).parent / "fixtures/instrument_fib.json", root / "metadata/instrument_fib.json")
+    instrument = json.loads((Path(__file__).parent / "fixtures/instrument_fib.json").read_text())
+    curves = []
+    for calibration in instrument["calibrations"]:
+        if calibration["device_name"] not in {"OBIS 405 LX", "OBIS 445 LX", "OBIS 488 LX", "OBIS 514 LX", "OBIS 561 LS"}:
+            continue
+        for fiber in (0, 1):
+            curve = dict(calibration)
+            curve["measured_at"] = f"fiber {fiber} tip"
+            curve["input"] = [1.0, 10.0, 20.0]
+            curve["input_unit"] = "milliwatt"
+            curve["output"] = [0.0, calibration["output"][0] / (fiber + 1), calibration["output"][0] * 2 / (fiber + 1)]
+            curve["fit"] = {"object_type": "Calibration fit", "fit_type": "linear_interpolation", "fit_parameters": None}
+            curves.append(curve)
+    instrument["calibrations"] = curves
+    atomic_json(root / "metadata/instrument_fib.json", instrument)
     procedures = json.loads((Path(__file__).parent / "fixtures/procedures.json").read_text())
     atomic_json(root / "fib/Logs/procedures_source.json", procedures)
     session = SessionInput(
@@ -42,6 +56,7 @@ def recording(tmp_path):
             "IO0": "OBIS 405 LX", "IO1": "OBIS 445 LX", "IO2": "OBIS 488 LX",
             "IO3": "OBIS 514 LX", "IO4": "OBIS 561 LS",
         },
+        laser_power_mw={name: 10.0 for name in ["OBIS 405 LX", "OBIS 445 LX", "OBIS 488 LX", "OBIS 514 LX", "OBIS 561 LS"]},
         configuration_confirmed=True,
     )
     atomic_json(root / "fib/Logs/session_input.json", session.model_dump(mode="json"))

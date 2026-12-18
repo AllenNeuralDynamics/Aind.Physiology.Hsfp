@@ -45,10 +45,10 @@ def test_compact_output_keeps_agreed_values_and_source_evidence(recording):
     instrument = json.loads(originals['metadata/instrument_fib.json'])
     for laser in (c for c in stream['configurations'] if c['object_type'] == 'Laser config'):
         calibration = max(
-            (c for c in instrument['calibrations'] if c['device_name'] == laser['device_name']),
+            (c for c in instrument['calibrations'] if c['device_name'] == laser['device_name'] and c['measured_at'] == 'fiber 0 tip'),
             key=lambda c: c['calibration_date'],
         )
-        assert laser['power'] == calibration['output'][0]
+        assert laser['power'] == calibration['output'][1]
         assert laser['power_unit'] == calibration['output_unit']
         assert laser['power_measured_at'] == calibration['measured_at']
     cords = [c for c in stream['configurations'] if c['object_type'] == 'Patch cord config']

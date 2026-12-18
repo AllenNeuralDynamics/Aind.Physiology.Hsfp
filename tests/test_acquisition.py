@@ -24,6 +24,11 @@ def test_swapped_connections_color_semantics_and_shared_camera(recording):
     assert values["Fiber_0"]["blue"] == "None"
     assert values["Fiber_0"]["yellow"] is None
     assert len(stream.configurations) == 7
+    lasers = [v for v in stream.configurations if v.device_name == "OBIS 405 LX"]
+    assert lasers[0].power == pytest.approx(10.0)
+    assert lasers[0].power_measured_at == "fiber 0 tip"
+    assert cords[0].channels[0].light_sources[0].power == pytest.approx(10.0)
+    assert cords[1].channels[0].light_sources[0].power == pytest.approx(5.0)
 
 
 def test_timezone_roundtrip_and_empty_fields(recording):
@@ -91,7 +96,13 @@ def test_unknown_instrument_reference_rejected(recording):
     path = root / "fib/segment_0001/segment_input.json"
     d = json.loads(path.read_text())
     d["session"]["buffer_lasers"]["IO0"] = "Unknown laser"
+    d["session"]["laser_power_mw"]["Unknown laser"] = d["session"]["laser_power_mw"].pop("OBIS 405 LX")
     path.write_text(json.dumps(d))
+    top = root / "fib/Logs/session_input.json"
+    data = json.loads(top.read_text())
+    data["buffer_lasers"]["IO0"] = "Unknown laser"
+    data["laser_power_mw"] = d["session"]["laser_power_mw"]
+    top.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="Unknown active laser"):
         build_acquisition(root)
 

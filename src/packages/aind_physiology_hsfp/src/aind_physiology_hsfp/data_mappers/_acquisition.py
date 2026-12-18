@@ -114,17 +114,30 @@ def camera_config(snapshot: dict) -> DetectorConfig:
     )
 
 
-def _calibration(instrument: dict, name: str) -> tuple[dict, float]:
-    matches = [c for c in instrument.get("calibrations", []) if c.get("device_name") == name]
+def _calibration(instrument: dict, name: str, fiber: int, input_mw: float) -> tuple[dict, float]:
+    """Interpolate the latest measured curve for one laser and physical patch cord."""
+    location = f"fiber {fiber} tip"
+    matches = [c for c in instrument.get("calibrations", [])
+               if c.get("device_name") == name and c.get("measured_at", "").lower() == location]
     if not matches:
-        raise ValueError(f"No power calibration for active laser {name}")
+        raise ValueError(f"No power calibration for active laser {name} at {location}")
     latest = max(matches, key=lambda c: datetime.fromisoformat(c["calibration_date"].replace("Z", "+00:00")))
-    # A single calibrated operating point is unambiguous. Curves require explicit selection.
-    if len(latest.get("output", [])) != 1 or latest.get("output_unit") != "microwatt":
-        raise ValueError(f"Expected one calibrated microwatt output for {name}")
-    power = float(latest["output"][0])
-    if not math.isfinite(power) or power < 0:
-        raise ValueError(f"Invalid calibration output for {name}")
+    if latest.get("input_unit") != "milliwatt" or latest.get("output_unit") != "microwatt":
+        raise ValueError(f"Expected milliWatt input and microwatt output for {name} at {location}")
+    if (latest.get("fit") or {}).get("fit_type") != "linear_interpolation":
+        raise ValueError(f"Expected linear_interpolation for {name} at {location}")
+    xs, ys = latest.get("input", []), latest.get("output", [])
+    if len(xs) < 2 or len(xs) != len(ys) or any(not math.isfinite(float(v)) for v in [*xs, *ys]):
+        raise ValueError(f"Invalid calibration curve for {name} at {location}")
+    if any(float(b) <= float(a) for a, b in zip(xs, xs[1:])) or any(float(v) < 0 for v in ys):
+        raise ValueError(f"Invalid calibration points for {name} at {location}")
+    if not float(xs[0]) <= input_mw <= float(xs[-1]):
+        raise ValueError(f"Laser input {input_mw} mW is outside calibration range for {name} at {location}")
+    for left, right, output_left, output_right in zip(xs, xs[1:], ys, ys[1:]):
+        if float(left) <= input_mw <= float(right):
+            power = float(output_left) + (input_mw - float(left)) * (
+                float(output_right) - float(output_left)) / (float(right) - float(left))
+            break
     return latest, power
 
 
@@ -199,8 +212,12 @@ def build_acquisition(root: Path) -> Acquisition:
             raise ValueError("Calibration object differs between segments")
         if saved.subject_id != session.subject_id or saved.site_timezone != session.site_timezone:
             raise ValueError("Segment subject/timezone differs from acquisition")
+        if saved.laser_power_mw != session.laser_power_mw:
+            raise ValueError("Segment laser mW inputs differ from acquisition")
         if not saved.configuration_confirmed:
             raise ValueError("Unconfirmed segment configuration")
+        if not saved.laser_power_mw:
+            raise ValueError("Segment lacks confirmed laser mW inputs")
         if config["instrument_sha256"] != sha256(root / "metadata/instrument_fib.json"):
             raise ValueError("Instrument snapshot changed during acquisition")
         camera_path = segment / "camera_applied.json"
@@ -225,7 +242,7 @@ def build_acquisition(root: Path) -> Acquisition:
             if name not in devices:
                 raise ValueError(f"Unknown active laser: {name}")
             wavelength = devices[name]["wavelength"]
-            cal, power = _calibration(instrument, name)
+            cal, power = _calibration(instrument, name, 0, saved.laser_power_mw[name])
             lasers.append(
                 LaserConfig(
                     device_name=name,
@@ -286,6 +303,11 @@ def build_acquisition(root: Path) -> Acquisition:
                 "Prism",
             ]
             cord_index = cord.rsplit(" ", 1)[-1]
+            cord_lasers = []
+            for laser in lasers:
+                cal, power = _calibration(instrument, laser.device_name, int(cord_index),
+                                          saved.laser_power_mw[laser.device_name])
+                cord_lasers.append(laser.model_copy(update={"power": power, "power_measured_at": cal["measured_at"]}))
             optical_names = common_optics + [
                 f"Variable Optic Attenuator FC/PC MM {cord_index}",
                 f"Wideband MM Circulator {cord_index}",
@@ -306,7 +328,7 @@ def build_acquisition(root: Path) -> Acquisition:
                             variable_power=False,
                             additional_device_names=None,
                         )
-                        for laser in lasers
+                        for laser in cord_lasers
                     ],
                 )
             )

@@ -1,5 +1,6 @@
 """Persisted operator inputs. Biological colors are independent of excitation lasers."""
 
+import math
 from datetime import datetime
 from typing import Literal, Self
 from zoneinfo import ZoneInfo
@@ -47,7 +48,15 @@ class SessionInput(StrictModel):
     # Fiber_N -> exact implanted device name, resolved from Procedures.
     fiber_names: dict[str, str]
     buffer_lasers: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_LASERS))
+    laser_power_mw: dict[str, float] = Field(default_factory=dict)
     configuration_confirmed: bool = False
+
+    @field_validator("laser_power_mw")
+    @classmethod
+    def valid_laser_power(cls, value: dict[str, float]) -> dict[str, float]:
+        if any(not math.isfinite(power) or power < 0 for power in value.values()):
+            raise ValueError("Laser mW inputs must be finite and nonnegative")
+        return value
 
     @field_validator("subject_id")
     @classmethod
@@ -93,6 +102,8 @@ class SessionInput(StrictModel):
             raise ValueError("Current mode c requires five consecutive laser ports: IO0-IO4 or IO1-IO5")
         if len(set(self.buffer_lasers.values())) != 5:
             raise ValueError("Each current buffer output must identify a distinct laser")
+        if self.laser_power_mw and set(self.laser_power_mw) != set(self.buffer_lasers.values()):
+            raise ValueError("Laser mW inputs must cover exactly the connected lasers")
         return self
 
 
@@ -110,15 +121,19 @@ class CalibrationInput(StrictModel):
     notes_before: str | None = None
     notes_after: str | None = None
     buffer_lasers: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_LASERS))
+    laser_power_mw: dict[str, float] = Field(default_factory=dict)
     configuration_confirmed: bool = False
 
     _timezone = field_validator("site_timezone")(SessionInput.timezone_exists.__func__)
     _experimenters = field_validator("experimenters")(SessionInput.nonblank_values.__func__)
+    _laser_power = field_validator("laser_power_mw")(SessionInput.valid_laser_power.__func__)
 
     @model_validator(mode="after")
     def supported_outputs(self) -> Self:
         if set(self.buffer_lasers) not in SUPPORTED_LASER_PORT_SETS or len(set(self.buffer_lasers.values())) != 5:
             raise ValueError("Current mode c requires five distinct lasers on IO0-IO4 or IO1-IO5")
+        if self.laser_power_mw and set(self.laser_power_mw) != set(self.buffer_lasers.values()):
+            raise ValueError("Laser mW inputs must cover exactly the connected lasers")
         return self
 
 
