@@ -55,12 +55,14 @@ public class TiffWriter
 
     public IObservable<IplImage> Process(IObservable<IplImage> source)
     {
+        return WriteFrames(source, image => image);
+    }
+
+    internal IObservable<T> WriteFrames<T>(IObservable<T> source, Func<T, IplImage> getImage)
+    {
         return Observable.Using(
             () => new TiffStackWriter(fileName, useBigTiff, compression, overwrite, chunkSize),
-            writer =>
-            {
-                return source.Do(image => writer.WriteFrame(image));
-            });
+            writer => source.Do(frame => writer.WriteFrame(getImage(frame))));
     }
 
     private class TiffStackWriter : IDisposable
@@ -215,7 +217,8 @@ public class TiffWriter
                     stripBuffer = new byte[totalBytes];
                 }
                 Marshal.Copy(imageData, stripBuffer, 0, totalBytes);
-                tiffStack.WriteEncodedStrip(0, stripBuffer, totalBytes);
+                if (tiffStack.WriteEncodedStrip(0, stripBuffer, totalBytes) < 0)
+                    throw new IOException("Failed to write a TIFF image strip to " + GetCurrentFilePath());
             }
             else
             {
@@ -223,11 +226,13 @@ public class TiffWriter
                 {
                     var rowPtr = IntPtr.Add(imageData, row * widthStep);
                     Marshal.Copy(rowPtr, rowBuffer, 0, rowBytes);
-                    tiffStack.WriteScanline(rowBuffer, row);
+                    if (!tiffStack.WriteScanline(rowBuffer, row))
+                        throw new IOException("Failed to write a TIFF scanline to " + GetCurrentFilePath());
                 }
             }
 
-            tiffStack.WriteDirectory();
+            if (!tiffStack.WriteDirectory())
+                throw new IOException("Failed to write a TIFF page directory to " + GetCurrentFilePath());
             currentFrameIdx++;
         }
 

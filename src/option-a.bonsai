@@ -1,0 +1,609 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WorkflowBuilder xmlns:p5="clr-namespace:System.Reactive;assembly=System.Reactive.Core" xmlns:p3="clr-namespace:AllenNeuralDynamics.HamamatsuCamera.Nodes;assembly=AllenNeuralDynamics.HamamatsuCamera" xmlns:sys="clr-namespace:System;assembly=mscorlib" xmlns:p1="clr-namespace:;assembly=Extensions" xmlns="https://bonsai-rx.org/2018/workflow" xmlns:harp="clr-namespace:Bonsai.Harp;assembly=Bonsai.Harp" xmlns:p2="clr-namespace:AllenNeuralDynamics.HamamatsuCamera;assembly=AllenNeuralDynamics.HamamatsuCamera" xmlns:p4="clr-namespace:AllenNeuralDynamics.Core;assembly=AllenNeuralDynamics.Core" xmlns:p6="clr-namespace:AllenNeuralDynamics.Cuttlefish;assembly=AllenNeuralDynamics.Cuttlefish" xmlns:port="clr-namespace:Bonsai.IO.Ports;assembly=Bonsai.System" xmlns:rx="clr-namespace:Bonsai.Reactive;assembly=Bonsai.Core" xmlns:ui="clr-namespace:Bonsai.Design;assembly=Bonsai.Design" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="2.9.0">
+  <Workflow>
+    <Nodes>
+      <Expression xsi:type="ExternalizedMapping">
+        <Property Name="Subject"/>
+        <Property Name="ChunkSize"/>
+        <Property Name="ChannelCount"/>
+        <Property Name="FramesPerLightSource"/>
+        <Property Name="TriggerCount"/>
+        <Property Name="DarkOnly"/>
+        <Property Name="FirmwareSha"/>
+        <Property Name="SessionMetadataPath"/>
+        <Property Name="SettingsPath"/>
+        <Property Name="AcquisitionRoot"/>
+        <Property Name="SegmentId"/>
+        <Property Name="LookupTablePath"/>
+        <Property Name="TeensyPort"/>
+        <Property Name="CuttlefishPort"/>
+      </Expression>
+      <Expression xsi:type="GroupWorkflow">
+        <Name>Option A acquisition</Name>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="ExternalizedMapping">
+              <Property Name="Subject"/>
+              <Property Name="ChunkSize"/>
+              <Property Name="ChannelCount"/>
+              <Property Name="FramesPerLightSource"/>
+              <Property Name="TriggerCount"/>
+              <Property Name="DarkOnly"/>
+              <Property Name="FirmwareSha"/>
+              <Property Name="SessionMetadataPath"/>
+              <Property Name="SettingsPath"/>
+              <Property Name="AcquisitionRoot"/>
+              <Property Name="SegmentId"/>
+            </Expression>
+            <Expression xsi:type="GroupWorkflow">
+              <Name>Init</Name>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="ExternalizedMapping">
+                    <Property Name="Subject"/>
+                    <Property Name="AcquisitionRoot"/>
+                    <Property Name="SegmentId"/>
+                    <Property Name="ChannelCount"/>
+                    <Property Name="FramesPerLightSource"/>
+                    <Property Name="TriggerCount"/>
+                    <Property Name="DarkOnly"/>
+                    <Property Name="FirmwareSha"/>
+                    <Property Name="SettingsPath"/>
+                    <Property Name="SessionMetadataPath"/>
+                  </Expression>
+                  <Expression xsi:type="GroupWorkflow">
+                    <Name>Registered recording root</Name>
+                    <Workflow>
+                      <Nodes>
+                        <Expression xsi:type="ExternalizedMapping">
+                          <Property Name="Subject"/>
+                          <Property Name="AcquisitionRoot"/>
+                          <Property Name="SegmentId"/>
+                        </Expression>
+                        <Expression xsi:type="Combinator">
+                          <Combinator xsi:type="p1:HsfpRootPath">
+                            <Subject>000000</Subject>
+                            <AcquisitionRoot/>
+                            <SegmentId/>
+                          </Combinator>
+                        </Expression>
+                        <Expression xsi:type="ExternalizedMapping">
+                          <Property Name="ChannelCount"/>
+                          <Property Name="FramesPerLightSource"/>
+                          <Property Name="TriggerCount"/>
+                          <Property Name="DarkOnly"/>
+                          <Property Name="FirmwareSha"/>
+                          <Property Name="SettingsPath"/>
+                          <Property Name="SessionMetadataPath"/>
+                        </Expression>
+                        <Expression xsi:type="Combinator">
+                          <Combinator xsi:type="p1:HsfpOptionASettings">
+                            <FramesPerLightSource>7</FramesPerLightSource>
+                            <ChannelCount>5</ChannelCount>
+                            <TriggerCount>116061</TriggerCount>
+                            <DarkOnly>false</DarkOnly>
+                            <FirmwareSha/>
+                            <SettingsPath/>
+                            <SessionMetadataPath/>
+                          </Combinator>
+                        </Expression>
+                        <Expression xsi:type="rx:AsyncSubject">
+                          <Name>LoggingRootPath</Name>
+                        </Expression>
+                      </Nodes>
+                      <Edges>
+                        <Edge From="0" To="1" Label="Source1"/>
+                        <Edge From="1" To="3" Label="Source1"/>
+                        <Edge From="2" To="3" Label="Source2"/>
+                        <Edge From="3" To="4" Label="Source1"/>
+                      </Edges>
+                    </Workflow>
+                  </Expression>
+                  <Expression xsi:type="ExternalizedMapping">
+                    <Property Name="Value" DisplayName="ChunkSize"/>
+                  </Expression>
+                  <Expression xsi:type="PropertySource" TypeArguments="p1:TiffWriter,sys:Nullable(sys:Int32)">
+                    <MemberName>ChunkSize</MemberName>
+                    <Value>1000</Value>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:AsyncSubject">
+                    <Name>TiffChunkSize</Name>
+                  </Expression>
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="1" Label="Source1"/>
+                  <Edge From="2" To="3" Label="Source1"/>
+                  <Edge From="3" To="4" Label="Source1"/>
+                  <Edge From="4" To="5" Label="Source1"/>
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="ExternalizedMapping">
+              <Property Name="LookupTablePath"/>
+            </Expression>
+            <Expression xsi:type="GroupWorkflow">
+              <Name>Camera</Name>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>LoggingRootPath</Name>
+                  </Expression>
+                  <Expression xsi:type="Format">
+                    <Format>{0}/option_a_camera_requested.xml</Format>
+                    <Selector>it</Selector>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:AsyncSubject">
+                    <Name>CameraSettingsPath</Name>
+                  </Expression>
+                  <Expression xsi:type="ExternalizedMapping">
+                    <Property Name="Value" DisplayName="LookupTablePath"/>
+                  </Expression>
+                  <Expression xsi:type="PropertySource" TypeArguments="p2:C13440,sys:String">
+                    <MemberName>LookupTablePath</MemberName>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:AsyncSubject">
+                    <Name>CameraLutPath</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>CameraSettingsPath</Name>
+                  </Expression>
+                  <Expression xsi:type="PropertyMapping">
+                    <PropertyMappings>
+                      <Property Name="SettingsPath"/>
+                    </PropertyMappings>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>CameraLutPath</Name>
+                  </Expression>
+                  <Expression xsi:type="PropertyMapping">
+                    <PropertyMappings>
+                      <Property Name="LookupTablePath"/>
+                    </PropertyMappings>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpCamera">
+                      <p2:Regions/>
+                      <p2:CropMode>Manual</p2:CropMode>
+                      <p2:EnableBundling>false</p2:EnableBundling>
+                      <p2:BundleSize>1</p2:BundleSize>
+                      <p2:SettingsPath/>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p3:Frames"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpOptionARoute"/>
+                  </Expression>
+                  <Expression xsi:type="rx:GroupBy">
+                    <rx:KeySelector>Item2</rx:KeySelector>
+                    <rx:ElementSelector>Item1</rx:ElementSelector>
+                  </Expression>
+                  <Expression xsi:type="rx:ReplaySubject">
+                    <Name>FrameStreams</Name>
+                    <rx:BufferSize>5</rx:BufferSize>
+                  </Expression>
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="1" Label="Source1"/>
+                  <Edge From="1" To="2" Label="Source1"/>
+                  <Edge From="2" To="3" Label="Source1"/>
+                  <Edge From="4" To="5" Label="Source1"/>
+                  <Edge From="5" To="6" Label="Source1"/>
+                  <Edge From="6" To="7" Label="Source1"/>
+                  <Edge From="8" To="9" Label="Source1"/>
+                  <Edge From="9" To="12" Label="Source1"/>
+                  <Edge From="10" To="11" Label="Source1"/>
+                  <Edge From="11" To="12" Label="Source2"/>
+                  <Edge From="12" To="13" Label="Source1"/>
+                  <Edge From="13" To="14" Label="Source1"/>
+                  <Edge From="14" To="15" Label="Source1"/>
+                  <Edge From="15" To="16" Label="Source1"/>
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>IsTeensyReady</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:SubscribeWhen"/>
+            </Expression>
+            <Expression xsi:type="GroupWorkflow">
+              <Name>Teensy</Name>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="ExternalizedMapping">
+                    <Property Name="PortName" DisplayName="TeensyPort"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="port:CreateSerialPort">
+                      <port:Name>Teensy</port:Name>
+                      <port:PortName>COM3</port:PortName>
+                      <port:BaudRate>9600</port:BaudRate>
+                      <port:NewLine>\r\n</port:NewLine>
+                      <port:Parity>None</port:Parity>
+                      <port:ParityReplace>63</port:ParityReplace>
+                      <port:DataBits>8</port:DataBits>
+                      <port:StopBits>One</port:StopBits>
+                      <port:Handshake>None</port:Handshake>
+                      <port:DiscardNull>false</port:DiscardNull>
+                      <port:DtrEnable>true</port:DtrEnable>
+                      <port:RtsEnable>false</port:RtsEnable>
+                      <port:ReadBufferSize>4096</port:ReadBufferSize>
+                      <port:WriteBufferSize>2048</port:WriteBufferSize>
+                      <port:ReceivedBytesThreshold>1</port:ReceivedBytesThreshold>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="port:SerialReadLine">
+                      <port:PortName>Teensy</port:PortName>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:PublishSubject">
+                    <Name>TeensyEvents</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>TeensyEvents</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpOptionAReady"/>
+                  </Expression>
+                  <Expression xsi:type="rx:Condition">
+                    <Workflow>
+                      <Nodes>
+                        <Expression xsi:type="WorkflowInput">
+                          <Name>Source1</Name>
+                        </Expression>
+                        <Expression xsi:type="WorkflowOutput"/>
+                      </Nodes>
+                      <Edges>
+                        <Edge From="0" To="1" Label="Source1"/>
+                      </Edges>
+                    </Workflow>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:BehaviorSubject">
+                    <Name>IsTeensyReady</Name>
+                  </Expression>
+                  <Expression xsi:type="rx:BehaviorSubject" TypeArguments="sys:String">
+                    <rx:Name>SendToTeensy</rx:Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="port:SerialWriteLine">
+                      <port:PortName>Teensy</port:PortName>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Timer">
+                      <rx:DueTime>PT0.5S</rx:DueTime>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="StringProperty">
+                      <Value>s</Value>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>SendToTeensy</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Delay">
+                      <rx:DueTime>PT0.1S</rx:DueTime>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="StringProperty">
+                      <Value>s</Value>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>SendToTeensy</Name>
+                  </Expression>
+                  <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p5:Unit">
+                    <rx:Name>StartExperiment</rx:Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpOptionAStart"/>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>SendToTeensy</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>IsTeensyReady</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:SubscribeWhen"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Delay">
+                      <rx:DueTime>PT1S</rx:DueTime>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>EndExperiment</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:TakeUntil"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpOptionASerial"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p1:HsfpOptionASerialWrites"/>
+                  </Expression>
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="1" Label="Source1"/>
+                  <Edge From="2" To="27" Label="Source1"/>
+                  <Edge From="4" To="5" Label="Source1"/>
+                  <Edge From="5" To="6" Label="Source1"/>
+                  <Edge From="6" To="7" Label="Source1"/>
+                  <Edge From="7" To="8" Label="Source1"/>
+                  <Edge From="9" To="28" Label="Source1"/>
+                  <Edge From="11" To="12" Label="Source1"/>
+                  <Edge From="12" To="13" Label="Source1"/>
+                  <Edge From="13" To="14" Label="Source1"/>
+                  <Edge From="14" To="15" Label="Source1"/>
+                  <Edge From="15" To="16" Label="Source1"/>
+                  <Edge From="16" To="17" Label="Source1"/>
+                  <Edge From="18" To="19" Label="Source1"/>
+                  <Edge From="19" To="24" Label="Source1"/>
+                  <Edge From="20" To="26" Label="Source1"/>
+                  <Edge From="21" To="23" Label="Source1"/>
+                  <Edge From="22" To="23" Label="Source2"/>
+                  <Edge From="24" To="20" Label="Source1"/>
+                  <Edge From="25" To="26" Label="Source2"/>
+                  <Edge From="26" To="21" Label="Source1"/>
+                  <Edge From="27" To="3" Label="Source1"/>
+                  <Edge From="28" To="10" Label="Source1"/>
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="GroupWorkflow">
+              <Name>Cuttlefish</Name>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="rx:BehaviorSubject" TypeArguments="harp:HarpMessage">
+                    <rx:Name>CuttlefishCommands</rx:Name>
+                  </Expression>
+                  <Expression xsi:type="ExternalizedMapping">
+                    <Property Name="PortName" DisplayName="CuttlefishPort"/>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p6:Device">
+                      <harp:OperationMode>Active</harp:OperationMode>
+                      <harp:OperationLed>On</harp:OperationLed>
+                      <harp:DumpRegisters>true</harp:DumpRegisters>
+                      <harp:VisualIndicators>On</harp:VisualIndicators>
+                      <harp:Heartbeat>Enabled</harp:Heartbeat>
+                      <harp:IgnoreErrors>true</harp:IgnoreErrors>
+                      <harp:PortName>COM8</harp:PortName>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="rx:PublishSubject">
+                    <Name>CuttlefishEvents</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>CuttlefishEvents</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Take">
+                      <rx:Count>1</rx:Count>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="p6:CreateMessage">
+                    <harp:MessageType>Write</harp:MessageType>
+                    <harp:Payload xsi:type="p6:CreatePinDirectionPayload">
+                      <p6:PinDirection>None</p6:PinDirection>
+                    </harp:Payload>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>CuttlefishCommands</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Delay">
+                      <rx:DueTime>PT0.05S</rx:DueTime>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="p6:CreateMessage">
+                    <harp:MessageType>Write</harp:MessageType>
+                    <harp:Payload xsi:type="p6:CreateEnableRisingEdgeEventsPayload">
+                      <p6:EnableRisingEdgeEvents>Pin0</p6:EnableRisingEdgeEvents>
+                    </harp:Payload>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>CuttlefishCommands</Name>
+                  </Expression>
+                  <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p5:Unit">
+                    <rx:Name>TriggerReadDump</rx:Name>
+                  </Expression>
+                  <Expression xsi:type="harp:CreateMessage">
+                    <harp:MessageType>Write</harp:MessageType>
+                    <harp:Payload xsi:type="harp:CreateOperationControlPayload">
+                      <harp:OperationMode>Active</harp:OperationMode>
+                      <harp:DumpRegisters>true</harp:DumpRegisters>
+                      <harp:MuteReplies>false</harp:MuteReplies>
+                      <harp:VisualIndicators>On</harp:VisualIndicators>
+                      <harp:OperationLed>On</harp:OperationLed>
+                      <harp:Heartbeat>Enabled</harp:Heartbeat>
+                    </harp:Payload>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>CuttlefishCommands</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>StartExperiment</Name>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:Delay">
+                      <rx:DueTime>PT0.5S</rx:DueTime>
+                    </Combinator>
+                  </Expression>
+                  <Expression xsi:type="MulticastSubject">
+                    <Name>TriggerReadDump</Name>
+                  </Expression>
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="2" Label="Source1"/>
+                  <Edge From="1" To="2" Label="Source2"/>
+                  <Edge From="2" To="3" Label="Source1"/>
+                  <Edge From="4" To="5" Label="Source1"/>
+                  <Edge From="5" To="6" Label="Source1"/>
+                  <Edge From="6" To="7" Label="Source1"/>
+                  <Edge From="7" To="8" Label="Source1"/>
+                  <Edge From="8" To="9" Label="Source1"/>
+                  <Edge From="9" To="10" Label="Source1"/>
+                  <Edge From="11" To="12" Label="Source1"/>
+                  <Edge From="12" To="13" Label="Source1"/>
+                  <Edge From="14" To="15" Label="Source1"/>
+                  <Edge From="15" To="16" Label="Source1"/>
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="IncludeWorkflow" Path="Extensions\OptionALogging.bonsai"/>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>StartExperiment</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:SubscribeWhen"/>
+            </Expression>
+            <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p5:Unit">
+              <rx:Name>EndExperiment</rx:Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Take">
+                <rx:Count>1</rx:Count>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="StringProperty">
+                <Value>s</Value>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>SendToTeensy</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Delay">
+                <rx:DueTime>PT0.5S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:TakeUntil"/>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Delay">
+                <rx:DueTime>PT2S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="WorkflowOutput"/>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="IntProperty">
+                <Value>0</Value>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="IncludeWorkflow" Path="Extensions\OptionAControls.bonsai"/>
+            <Expression xsi:type="ui:VisualizerWindow">
+              <ui:Visible>true</ui:Visible>
+              <ui:Location xsi:nil="true"/>
+              <ui:Size xsi:nil="true"/>
+              <ui:WindowState xsi:nil="true"/>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:DelaySubscription">
+                <rx:DueTime>PT0.5S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="p1:HsfpRecordingEnd"/>
+            </Expression>
+            <Expression xsi:type="ExternalizedMapping">
+              <Property Name="TeensyPort"/>
+            </Expression>
+            <Expression xsi:type="ExternalizedMapping">
+              <Property Name="CuttlefishPort"/>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="p1:HsfpOptionAProgress"/>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject">
+              <Name>OptionAProgress</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>OptionAProgress</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="p1:HsfpOptionAComplete"/>
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>EndExperiment</Name>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1"/>
+            <Edge From="2" To="3" Label="Source1"/>
+            <Edge From="3" To="5" Label="Source1"/>
+            <Edge From="4" To="5" Label="Source2"/>
+            <Edge From="8" To="10" Label="Source1"/>
+            <Edge From="9" To="10" Label="Source2"/>
+            <Edge From="10" To="16" Label="Source1"/>
+            <Edge From="11" To="12" Label="Source1"/>
+            <Edge From="12" To="13" Label="Source1"/>
+            <Edge From="13" To="14" Label="Source1"/>
+            <Edge From="14" To="15" Label="Source1"/>
+            <Edge From="15" To="16" Label="Source2"/>
+            <Edge From="16" To="23" Label="Source1"/>
+            <Edge From="17" To="18" Label="Source1"/>
+            <Edge From="19" To="20" Label="Source1"/>
+            <Edge From="20" To="21" Label="Source1"/>
+            <Edge From="21" To="22" Label="Source1"/>
+            <Edge From="24" To="6" Label="Source1"/>
+            <Edge From="25" To="7" Label="Source1"/>
+            <Edge From="26" To="27" Label="Source1"/>
+            <Edge From="28" To="29" Label="Source1"/>
+            <Edge From="29" To="30" Label="Source1"/>
+            <Edge From="23" To="17" Label="Source1"/>
+          </Edges>
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="p1:HsfpOptionASaveStatus"/>
+      </Expression>
+      <Expression xsi:type="WorkflowOutput"/>
+    </Nodes>
+    <Edges>
+      <Edge From="0" To="1" Label="Source1"/>
+      <Edge From="1" To="2" Label="Source1"/>
+      <Edge From="2" To="3" Label="Source1"/>
+    </Edges>
+  </Workflow>
+</WorkflowBuilder>
