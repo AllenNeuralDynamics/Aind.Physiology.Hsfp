@@ -14,6 +14,7 @@
           <camera:CropMode>Manual</camera:CropMode>
           <camera:EnableBundling>false</camera:EnableBundling>
           <camera:BundleSize>1</camera:BundleSize>
+          <camera:BufferFrameCount>200</camera:BufferFrameCount>
           <camera:SettingsPath>C:\git\Aind.Physiology.Hsfp\local\HSFP-camlink-option-a-camera-config_V2.xml</camera:SettingsPath>
         </Combinator>
       </Expression>

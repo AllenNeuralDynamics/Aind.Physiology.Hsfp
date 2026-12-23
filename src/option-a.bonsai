@@ -190,6 +190,7 @@
                       <p1:CropMode>Manual</p1:CropMode>
                       <p1:EnableBundling>false</p1:EnableBundling>
                       <p1:BundleSize>1</p1:BundleSize>
+                      <p1:BufferFrameCount>200</p1:BufferFrameCount>
                       <p1:SettingsPath>C:\git\Aind.Physiology.Hsfp\local\HSFP-camlink-option-a-camera-config_V2.xml</p1:SettingsPath>
                       <p1:DeviceName>Hamamatsu Orca Flash 4 v3</p1:DeviceName>
                     </Combinator>

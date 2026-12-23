@@ -120,7 +120,8 @@ def test_sdk_dependencies_match_the_bonsai_runtime_configuration():
     packages = E.parse(REPOSITORY / ".bonsai/Bonsai.config").getroot()
     versions = {node.get("id"): node.get("version") for node in packages.findall("Packages/Package")}
     for reference in project.findall("ItemGroup/PackageReference"):
-        assert reference.get("Version") == versions[reference.get("Include")]
+        version = versions[reference.get("Include")]
+        assert reference.get("Version") in (version, f"[{version}]")
     assert project.findtext("PropertyGroup/LangVersion") == "5"
 
 

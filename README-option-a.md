@@ -1,6 +1,13 @@
 # HSFP Option A standalone acquisition
 
-Use a separate Windows checkout of this branch. Install its Bonsai 2.9 environment with `.bonsai/setup.cmd`, then build with `dotnet build src/Extensions.csproj --configuration Release` and the .NET Framework 4.7.2 targeting pack. Use the HSFP-1 Camera Link driver and open `src/option-a.bonsai` from the separate checkout.
+Use a separate Windows checkout of this branch with the .NET 8 SDK and the .NET Framework 4.7.2 targeting pack. With Bonsai closed, run the following from the checkout root after pulling the camera package change.
+
+```powershell
+.\.bonsai\setup.cmd
+dotnet build .\src\Extensions.csproj --configuration Release
+```
+
+Setup builds the pinned camera driver patch into the checkout's local NuGet feed and installs it into this Bonsai environment. Use the HSFP-1 Camera Link driver and launch this checkout's `.bonsai\Bonsai.exe` from PowerShell to see the driver log.
 
 ## Prepare the Teensy firmware
 
@@ -31,7 +38,8 @@ The converter is `option_a/sum_option_a.py` in the sibling **fip-to-hsfp-preproc
 ## Windows bench checks before a full run
 
 - Start with a short camera-only run and verify the board identity, DCAM readback, observed writer completion, TIFF/CSV readback and Harp count. Cross-check early Abort, workflow error/disposal status, the first-frame timeout, a later frame stall, and the firmware's stop on host loss with illumination disabled. Use a bounded test longer than the first-frame timeout for that check. Verify `camera_first_frame_timeout` in the saved status. Confirm that pin levels go low and that the raw recording is identified as incomplete.
-- Run the same short five-laser 4×4 acquisition once with the control/preview window open and once with it closed after Start. Compare DCAM counters, page and CSV counts, register 37, throughput and peak memory. Verify that a normal run closes automatically and that the same raw data path passes in both cases. TIFF and CSV writes are synchronous for this trial. Before interpreting gaps in the first run, inspect `camera_internal_frame_rate_hz_readback` and the estimated DCAM frame count in `option_a_acquisition.json`. The pinned driver's allocation is `max(10, ceil(internal rate / 10))`. At a 1,934 Hz external trigger rate, 194 frames represent about 100 ms of DCAM capacity and the 10-frame floor represents about 5 ms. If the internal readback is well below the external rate or the bench shows writer-related gaps, verify the actual allocation and prioritize an explicit buffer setting or bounded per-channel queues.
+- Open `src/option-a-camera-counter-test.bonsai` for the camera-only counter test. Start the workflow and wait for `DCAM buffer allocated: ring_frames=200 copy_pool_frames=200` in PowerShell. Send `c,351,1` from Serial Monitor and stop Bonsai after `DONE triggers=351`. Save the timestamped CSV under `C:\output_data` and the console's `DCAM buffer summary` line. The pass count is 350 consecutive frame counters. The summary reports unread frames overwritten in the DCAM ring, frames skipped when the driver's copy pool was exhausted, and failed DCAM frame locks. It is written once at shutdown, including when those counters are zero.
+- Run the same short five-laser 4×4 acquisition once with the control/preview window open and once with it closed after Start. Compare DCAM counters, page and CSV counts, register 37, throughput and peak memory. Verify that a normal run closes automatically and that the same raw data path passes in both cases. TIFF and CSV writes are synchronous for this trial. Both Option A workflows request 200 frames, about 103 ms of capacity at the 1,934 Hz external trigger rate. Compare the actual `dcam_buffer_frames_allocated` in `option_a_acquisition.json` with the driver summary when investigating gaps.
 - Then run the paired 60-second science and six-second camera-only dry run. The mouse gate requires reviewed calibrated v3 fiber-0 spectra at 4×4.
 
 ## Workstation firmware smoke test

@@ -78,6 +78,15 @@ def test_verified_drain_and_abort_share_same_close_path():
                for i, node in enumerate(_nodes(teensy)))
 
 
+def test_option_a_acquisition_and_counter_test_request_the_same_dcam_buffer():
+    for file, kind in (("option-a.bonsai", "HsfpCamera"), ("option-a-camera-counter-test.bonsai", "C13440")):
+        graph = _workflow(file)
+        cameras = [node for node in graph.findall(".//b:Combinator", NS)
+                   if node.get(XSI, "").split(":")[-1] == kind]
+        assert len(cameras) == 1, file
+        assert cameras[0].findtext("{*}BufferFrameCount") == "200", file
+
+
 def test_standalone_logging_writes_once_and_preview_is_throttled():
     logging = _workflow("Extensions/OptionALogging.bonsai").find("b:Nodes/b:Expression/b:Workflow", NS)
     writer = _index(logging, "HsfpOptionAWriteChannel")

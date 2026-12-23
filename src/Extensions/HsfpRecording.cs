@@ -140,6 +140,7 @@ public class HsfpCamera : C13440
                 var snapshot = new { source = "dcam_applied_readback", device_name = DeviceName,
                     captured_at = DateTimeOffset.UtcNow.ToString("o"),
                     camera_assembly = typeof(C13440).Assembly.FullName,
+                    dcam_buffer_frames_allocated = AllocatedBufferFrames,
                     bonsai_core_assembly = typeof(Source<>).Assembly.FullName,
                     dotnet_runtime = Environment.Version.ToString(),
                     properties = properties, readback_errors = errors,

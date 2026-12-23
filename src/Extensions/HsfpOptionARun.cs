@@ -44,6 +44,7 @@ internal sealed class HsfpOptionARun
     private long lastFrameMs;
     private double? appliedDelayUs;
     private double? internalFrameRateHz;
+    private int? allocatedBufferFrames;
     private bool summaryWritten;
     private bool metadataWritten;
 
@@ -197,6 +198,7 @@ internal sealed class HsfpOptionARun
                 if (appliedDelayUs != 0)
                     throw new InvalidOperationException("Option A requires camera trigger delay readback of 0 us.");
                 internalFrameRateHz = ReadCameraProperty(snapshot, DCAMIDPROP.INTERNALFRAMERATE);
+                allocatedBufferFrames = (int?)snapshot["dcam_buffer_frames_allocated"];
                 SaveVerifiedMetadata();
             }
             last = counter;
@@ -260,9 +262,7 @@ internal sealed class HsfpOptionARun
             camera_trigger_pulse_us = PulseWidthUs,
             camera_trigger_delay_us = appliedDelayUs.Value,
             camera_internal_frame_rate_hz_readback = internalFrameRateHz,
-            // HamamatsuCamera 0.5.2 allocates from INTERNALFRAMERATE at camera start.
-            dcam_buffer_frames_estimated_from_first_frame_readback = internalFrameRateHz > 0
-                ? Math.Max(10, Math.Ceiling(internalFrameRateHz.Value / 10)) : (double?)null,
+            dcam_buffer_frames_allocated = allocatedBufferFrames,
             laser_ttl_offset_us = LaserOffsetUs,
             camera_first_frame_timeout_ms = FirstFrameTimeoutMilliseconds,
             camera_frame_stall_ms = FrameStallMilliseconds,
