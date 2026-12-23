@@ -52,7 +52,9 @@
             "frame_period_us": 6667,
             "camera_trigger_duration_us": 100,
             "light_source_on_duration_us": 1000,
-            "light_source_delay_us": 0
+            "light_source_delay_us": 0,
+            "frames_per_light_source": 1,
+            "camera_trigger_count": 0
           },
           "description": "Timing of the camera and light source triggers, shared by all light sources.",
           "title": "Trigger timing"
@@ -699,11 +701,11 @@
       "type": "object"
     },
     "TriggerTiming": {
-      "description": "Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs\nof the cuTTLefish board are derived exactly, without rounding.\n\nThe camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel\norder: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame\nperiods.",
+      "description": "Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs\nof the cuTTLefish board are derived exactly, without rounding.\n\nThe camera is triggered once per frame on channel 0. The light sources fire in channel order, one pulse for\neach block of frames. The default block is one frame.",
       "properties": {
         "frame_period_us": {
           "default": 6667,
-          "description": "Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each light source is sampled at 1e6 / (frame_period_us * number of light sources).",
+          "description": "Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us.",
           "maximum": 1000000,
           "minimum": 10,
           "title": "Frame Period Us",
@@ -718,16 +720,30 @@
         },
         "light_source_on_duration_us": {
           "default": 1000,
-          "description": "Time (us) each light source stays on in its frame.",
+          "description": "Time (us) each light source stays on in its block.",
           "minimum": 1,
           "title": "Light Source On Duration Us",
           "type": "integer"
         },
         "light_source_delay_us": {
           "default": 0,
-          "description": "Time (us) from the rising edge of the camera trigger to the light source turning on, in the light source's frame.",
+          "description": "Time (us) from the rising edge of the camera trigger to the light source turning on, in the first frame of the light source's block.",
           "minimum": 0,
           "title": "Light Source Delay Us",
+          "type": "integer"
+        },
+        "frames_per_light_source": {
+          "default": 1,
+          "description": "Consecutive camera frames per light source.",
+          "minimum": 1,
+          "title": "Frames Per Light Source",
+          "type": "integer"
+        },
+        "camera_trigger_count": {
+          "default": 0,
+          "description": "Camera pulses in a block-mode run, including the final exposure-closing pulse. Zero selects continuous single-frame acquisition.",
+          "minimum": 0,
+          "title": "Camera Trigger Count",
           "type": "integer"
         }
       },

@@ -209,12 +209,14 @@ public class HsfpLaserTableVisualizer
         var timing = rig.Timing;
         if (timing != null)
         {
-            ImGui.TextDisabled(string.Format(
-                "Frame every {0} us ({1:F2} Hz); each light source every {2} us.",
-                timing.FramePeriodUs, HsfpTriggerSchedule.FrameRate(rig), (long)timing.FramePeriodUs * channels.Count));
-            ImGui.TextDisabled(string.Format(
-                "Light sources: {0} us on, {1} us after their frame's camera trigger.",
-                timing.LightSourceOnDurationUs, timing.LightSourceDelayUs));
+            ImGui.TextDisabled(string.Format("Camera trigger every {0} us ({1:F2} Hz).",
+                timing.FramePeriodUs, HsfpTriggerSchedule.FrameRate(rig)));
+            if (channels.Count > 0)
+            {
+                var period = (long)timing.FramePeriodUs * timing.FramesPerLightSource * channels.Count;
+                ImGui.TextDisabled(string.Format("Each light source every {0} us, on for {1} us with a {2} us delay.",
+                    period, timing.LightSourceOnDurationUs, timing.LightSourceDelayUs));
+            }
         }
         var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.ScrollY;
         if (!ImGui.BeginTable("##HsfpChannels", 6, flags, ImGui.GetContentRegionAvail())) return;

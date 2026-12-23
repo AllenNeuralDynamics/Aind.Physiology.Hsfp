@@ -121,8 +121,8 @@
               <Name>RigSchema</Name>
             </Expression>
             <Expression xsi:type="scr:ExpressionTransform">
-              <scr:Name>LightSourceCount</scr:Name>
-              <scr:Expression>it.LightSourceCount</scr:Expression>
+              <scr:Name>AcquisitionChannelCount</scr:Name>
+              <scr:Expression>Math.Max(1, it.LightSourceCount)</scr:Expression>
             </Expression>
             <Expression xsi:type="rx:AsyncSubject">
               <Name>ChannelCount</Name>

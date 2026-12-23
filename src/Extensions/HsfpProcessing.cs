@@ -37,35 +37,68 @@ public class HsfpFrame
     /// <summary>Timestamp of the camera.</summary>
     public double Timestamp { get; private set; }
 
-    /// <summary>Harp time (s) of the light source trigger that the frame was acquired under.</summary>
+    /// <summary>Harp time (s) of the light source trigger in single-frame mode. In block mode, scheduled camera trigger time anchored to the first IO0 edge.</summary>
     public double Seconds { get; private set; }
 }
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Transform)]
-[Description("Tags each camera frame with its acquisition channel: the cuTTLefish channel of the light source in the rising-edge event paired with it.")]
+[Description("Tags camera frames with the light source channel from rising edges or from the camera counter in block mode.")]
 public class ToHsfpFrame
 {
     [XmlIgnore]
     [Description("The rig, whose channels define the light sources. Set via PropertyMapping.")]
     public AindPhysiologyHsfp.AindPhysioHsfpRig Rig { get; set; }
 
-    public IObservable<HsfpFrame> Process(IObservable<Tuple<Frame, Tuple<Pins, double>>> source)
+    public IObservable<HsfpFrame> Process(IObservable<Frame> frames, IObservable<Tuple<Pins, double>> edges)
     {
-        return source.Select(value =>
+        return Observable.Defer(() =>
         {
-            var frame = value.Item1;
-            var pins = (int)value.Item2.Item1 & ~(1 << HsfpChannels.CameraChannel);
-            if (pins == 0) throw new InvalidOperationException("Camera frame paired with an event that has no light source channel.");
-            var channel = 1;
-            while ((pins & (1 << channel)) == 0) channel++;
-            var index = HsfpChannels.IndexOf(Rig, channel);
-            if (index < 0)
+            var timing = Rig.Timing;
+            if (timing.FramesPerLightSource == 1)
             {
-                throw new InvalidOperationException(string.Format("Camera frame paired with cuTTLefish channel {0}, which has no light source in the rig.", channel));
+                var laserEdges = edges.Where(edge => (edge.Item1 & ~Pins.Pin0) != 0);
+                return frames.Zip(laserEdges, TagSingleFrame);
             }
-            return new HsfpFrame(frame.Image, channel, index, (long)frame.FrameCounter, frame.Timestamp, value.Item2.Item2);
+
+            var channels = HsfpChannels.Get(Rig);
+            long firstCounter = 0;
+            long? lastCounter = null;
+            // Only the first camera edge is needed for the time origin. Retain the full raw Harp log separately.
+            // Pair with a finite series of anchors so camera frames can arrive before the first USB edge report.
+            var anchors = edges.Where(edge => (edge.Item1 & Pins.Pin0) != 0).Take(1)
+                .SelectMany(edge => Enumerable.Repeat(edge.Item2, timing.CameraTriggerCount).ToObservable());
+            return frames.Zip(anchors, (frame, startSeconds) =>
+            {
+                var counter = (long)frame.FrameCounter;
+                if (!lastCounter.HasValue) firstCounter = counter;
+                else if (counter <= lastCounter.Value)
+                    throw new InvalidOperationException("The camera counter did not advance during the cuTTLefish burst.");
+                else if (counter > lastCounter.Value + 1)
+                    Console.WriteLine("Option A camera counter gap between {0} and {1}.", lastCounter.Value, counter);
+                lastCounter = counter;
+
+                var offset = counter - firstCounter;
+                var index = channels.Count == 0 ? 0 : (int)(offset / timing.FramesPerLightSource % channels.Count);
+                var channel = channels.Count == 0 ? HsfpChannels.CameraChannel : channels[index].Channel;
+                var seconds = startSeconds + offset * (timing.FramePeriodUs / 1e6);
+                return new HsfpFrame(frame.Image, channel, index, counter, frame.Timestamp, seconds);
+            });
         });
+    }
+
+    HsfpFrame TagSingleFrame(Frame frame, Tuple<Pins, double> edge)
+    {
+        var pins = (int)edge.Item1 & ~(1 << HsfpChannels.CameraChannel);
+        if (pins == 0) throw new InvalidOperationException("Camera frame paired with an event that has no light source channel.");
+        var channel = 1;
+        while ((pins & (1 << channel)) == 0) channel++;
+        var index = HsfpChannels.IndexOf(Rig, channel);
+        if (index < 0)
+        {
+            throw new InvalidOperationException(string.Format("Camera frame paired with cuTTLefish channel {0}, which has no light source in the rig.", channel));
+        }
+        return new HsfpFrame(frame.Image, channel, index, (long)frame.FrameCounter, frame.Timestamp, edge.Item2);
     }
 }
 

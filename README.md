@@ -63,6 +63,30 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 > [!Note]
 > The cuTTLefish cannot remove a configured PWM output. If a channel used in a previous session is now unused, power-cycle the board.
 
+### Option A camera-only bench run
+
+Use a copy of the working rig JSON. Point `camera.settings_path` to the Option A 4×4 synchronous-readout XML (512 × 24 output), keep the rig's cuTTLefish port, and replace the following sections:
+
+```json
+{
+  "channels": {},
+  "timing": {
+    "frame_period_us": 517,
+    "camera_trigger_duration_us": 50,
+    "light_source_on_duration_us": 3619,
+    "light_source_delay_us": 15,
+    "frames_per_light_source": 7,
+    "camera_trigger_count": 351
+  }
+}
+```
+
+Keep laser emission disabled and power-cycle the cuTTLefish before the workflow if it previously drove laser channels. Use the usual `src/main.bonsai` with the copied rig JSON. The workflow runs one short preview burst when the camera starts. Once a preview frame appears, click **Start experiment** to record a second burst, wait for it to finish (the burst takes about 181 ms after the usual start delay), then click **Stop experiment** to close the files.
+
+Check the saved run for 351 camera rising edges (IO0) and zero laser edges in cuTTLefish register 37, 350 consecutive counters in `frame_metadata.csv`, and 350 TIFF pages in `channel_0`. Count the pages separately from the CSV rows. A counter gap or a short count fails the bench check.
+
+With the five laser channels configured, the same timing gives ten cycles of seven frames per channel. All seven raw frames are saved. In block mode, `Seconds` is the scheduled camera-trigger time, derived from the first IO0 edge and the frame counter. Compare the saved Harp events and the observed frame counts to verify the trigger schedule and first-frame alignment on the rig.
+
 ## 📁 Data
 
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:

@@ -61,7 +61,7 @@ def test_schedules_are_phase_locked(used, frame_period_us, delay):
 
 
 def test_light_source_pulse_must_fit_its_frame():
-    with pytest.raises(ValidationError, match="must end within its frame"):
+    with pytest.raises(ValidationError, match="would overlap the next light source"):
         TriggerTiming(frame_period_us=5000, light_source_on_duration_us=4000, light_source_delay_us=1500)
 
 
@@ -72,7 +72,7 @@ def test_camera_trigger_must_be_shorter_than_the_frame():
 
 def test_at_least_one_light_source():
     with pytest.raises(ValidationError, match="At least one"):
-        _channels([])
+        _rig(channels=_channels([]))
 
 
 def test_the_rig_needs_its_channels():
@@ -84,6 +84,27 @@ def test_the_rig_needs_its_channels():
             camera=HsfpCamera(settings_path="camera.xml"),
             cuttlefish=HarpCuttlefish(port_name="COM1"),
         )
+
+
+@pytest.mark.parametrize("used", [[], [1, 2, 3, 4, 5]])
+def test_option_a_uses_finite_camera_and_light_source_pulses(used):
+    timing = TriggerTiming(
+        frame_period_us=517,
+        camera_trigger_duration_us=50,
+        light_source_on_duration_us=3619,
+        light_source_delay_us=15,
+        frames_per_light_source=7,
+        camera_trigger_count=351,
+    )
+    rig = _rig(channels=_channels(used), timing=timing)
+    assert rig.camera_schedule() == PwmSchedule(offset_us=0, on_duration_us=50, off_duration_us=467, cycles=351)
+    assert rig.light_source_schedules() == {
+        channel: PwmSchedule(offset_us=15 + index * 3619, on_duration_us=3619, off_duration_us=14476, cycles=10)
+        for index, channel in enumerate(used)
+    }
+
+    with pytest.raises(ValidationError, match="whole number of light source cycles"):
+        _rig(channels=_channels(used), timing=timing.model_copy(update={"camera_trigger_count": 350}))
 
 
 def test_a_light_source_is_identified_by_its_serial_number_only():

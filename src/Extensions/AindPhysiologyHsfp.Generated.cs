@@ -2127,17 +2127,15 @@ namespace AindPhysiologyHsfp
     /// Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     ///of the cuTTLefish board are derived exactly, without rounding.
     ///
-    ///The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    ///order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    ///periods.
+    ///The camera is triggered once per frame on channel 0. The light sources fire in channel order, one pulse for
+    ///each block of frames. The default block is one frame.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCodeAttribute("Bonsai.Sgen", "0.9.0.0 (Newtonsoft.Json v13.0.0.0)")]
     [System.ComponentModel.DescriptionAttribute(@"Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     of the cuTTLefish board are derived exactly, without rounding.
 
-    The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    periods.")]
+    The camera is triggered once per frame on channel 0. The light sources fire in channel order, one pulse for
+    each block of frames. The default block is one frame.")]
     [Bonsai.WorkflowElementCategoryAttribute(Bonsai.ElementCategory.Source)]
     [Bonsai.CombinatorAttribute(MethodName="Generate")]
     public partial class TriggerTiming
@@ -2151,12 +2149,18 @@ namespace AindPhysiologyHsfp
     
         private int _lightSourceDelayUs;
     
+        private int _framesPerLightSource;
+    
+        private int _cameraTriggerCount;
+    
         public TriggerTiming()
         {
             _framePeriodUs = 6667;
             _cameraTriggerDurationUs = 100;
             _lightSourceOnDurationUs = 1000;
             _lightSourceDelayUs = 0;
+            _framesPerLightSource = 1;
+            _cameraTriggerCount = 0;
         }
     
         protected TriggerTiming(TriggerTiming other)
@@ -2165,15 +2169,16 @@ namespace AindPhysiologyHsfp
             _cameraTriggerDurationUs = other._cameraTriggerDurationUs;
             _lightSourceOnDurationUs = other._lightSourceOnDurationUs;
             _lightSourceDelayUs = other._lightSourceDelayUs;
+            _framesPerLightSource = other._framesPerLightSource;
+            _cameraTriggerCount = other._cameraTriggerCount;
         }
     
         /// <summary>
-        /// Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each light source is sampled at 1e6 / (frame_period_us * number of light sources).
+        /// Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("frame_period_us")]
         [System.ComponentModel.DescriptionAttribute("Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_peri" +
-            "od_us, and each light source is sampled at 1e6 / (frame_period_us * number of li" +
-            "ght sources).")]
+            "od_us.")]
         public int FramePeriodUs
         {
             get
@@ -2204,10 +2209,10 @@ namespace AindPhysiologyHsfp
         }
     
         /// <summary>
-        /// Time (us) each light source stays on in its frame.
+        /// Time (us) each light source stays on in its block.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("light_source_on_duration_us")]
-        [System.ComponentModel.DescriptionAttribute("Time (us) each light source stays on in its frame.")]
+        [System.ComponentModel.DescriptionAttribute("Time (us) each light source stays on in its block.")]
         public int LightSourceOnDurationUs
         {
             get
@@ -2221,11 +2226,11 @@ namespace AindPhysiologyHsfp
         }
     
         /// <summary>
-        /// Time (us) from the rising edge of the camera trigger to the light source turning on, in the light source's frame.
+        /// Time (us) from the rising edge of the camera trigger to the light source turning on, in the first frame of the light source's block.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("light_source_delay_us")]
         [System.ComponentModel.DescriptionAttribute("Time (us) from the rising edge of the camera trigger to the light source turning " +
-            "on, in the light source\'s frame.")]
+            "on, in the first frame of the light source\'s block.")]
         public int LightSourceDelayUs
         {
             get
@@ -2235,6 +2240,41 @@ namespace AindPhysiologyHsfp
             set
             {
                 _lightSourceDelayUs = value;
+            }
+        }
+    
+        /// <summary>
+        /// Consecutive camera frames per light source.
+        /// </summary>
+        [Newtonsoft.Json.JsonPropertyAttribute("frames_per_light_source")]
+        [System.ComponentModel.DescriptionAttribute("Consecutive camera frames per light source.")]
+        public int FramesPerLightSource
+        {
+            get
+            {
+                return _framesPerLightSource;
+            }
+            set
+            {
+                _framesPerLightSource = value;
+            }
+        }
+    
+        /// <summary>
+        /// Camera pulses in a block-mode run, including the final exposure-closing pulse. Zero selects continuous single-frame acquisition.
+        /// </summary>
+        [Newtonsoft.Json.JsonPropertyAttribute("camera_trigger_count")]
+        [System.ComponentModel.DescriptionAttribute("Camera pulses in a block-mode run, including the final exposure-closing pulse. Ze" +
+            "ro selects continuous single-frame acquisition.")]
+        public int CameraTriggerCount
+        {
+            get
+            {
+                return _cameraTriggerCount;
+            }
+            set
+            {
+                _cameraTriggerCount = value;
             }
         }
     
@@ -2253,7 +2293,9 @@ namespace AindPhysiologyHsfp
             stringBuilder.Append("FramePeriodUs = " + _framePeriodUs + ", ");
             stringBuilder.Append("CameraTriggerDurationUs = " + _cameraTriggerDurationUs + ", ");
             stringBuilder.Append("LightSourceOnDurationUs = " + _lightSourceOnDurationUs + ", ");
-            stringBuilder.Append("LightSourceDelayUs = " + _lightSourceDelayUs);
+            stringBuilder.Append("LightSourceDelayUs = " + _lightSourceDelayUs + ", ");
+            stringBuilder.Append("FramesPerLightSource = " + _framesPerLightSource + ", ");
+            stringBuilder.Append("CameraTriggerCount = " + _cameraTriggerCount);
             return true;
         }
     
