@@ -120,6 +120,13 @@ public class HsfpCamera : C13440
         if (EditingSettings) return base.Generate();
         return Observable.Create<IFrameContainer>(observer => {
             bool captured = false;
+            var optionARun = HsfpOptionARun.Current;
+            EventHandler onAcquisitionStarted = null;
+            if (optionARun != null)
+            {
+                onAcquisitionStarted = (sender, args) => optionARun.MarkCameraArmed();
+                AcquisitionStarted += onAcquisitionStarted;
+            }
             var subscription = base.Generate().Do(frame => {
                 if (captured) return;
                 if (HsfpRecordingContext.SegmentPath == null)
@@ -155,6 +162,9 @@ public class HsfpCamera : C13440
                 }
                 HsfpRecordingContext.Journal("recording_start", observedAt);
                 captured = true;
+            }).Finally(() =>
+            {
+                if (onAcquisitionStarted != null) AcquisitionStarted -= onAcquisitionStarted;
             }).Subscribe(observer.OnNext, observer.OnError, observer.OnCompleted);
             return subscription;
         }).Publish().RefCount();

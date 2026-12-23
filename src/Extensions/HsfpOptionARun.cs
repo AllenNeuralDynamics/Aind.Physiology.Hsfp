@@ -34,6 +34,7 @@ internal sealed class HsfpOptionARun
     private ulong skipped;
     private int received;
     private bool ready;
+    private bool cameraArmed;
     private bool startRequested;
     private string startEvidence;
     private long startReportMs;
@@ -94,12 +95,22 @@ internal sealed class HsfpOptionARun
         return string.Equals(line, "OPTION_A_READY_V2" + ExpectedControllerIdentity, StringComparison.Ordinal);
     }
 
+    internal void MarkCameraArmed()
+    {
+        lock (gate) { cameraArmed = true; }
+    }
+
+    internal bool CanStart
+    {
+        get { lock (gate) { return ready && cameraArmed && !stopped && !startRequested; } }
+    }
+
     internal string Begin()
     {
         lock (gate)
         {
-            if (!ready || stopped || startRequested)
-                throw new InvalidOperationException("Option A is not armed with the verified firmware.");
+            if (!CanStart)
+                throw new InvalidOperationException("Option A requires both DCAM capture and verified Teensy firmware before Start.");
             startRequested = true;
             captureClock.Start();
             return StartCommand;

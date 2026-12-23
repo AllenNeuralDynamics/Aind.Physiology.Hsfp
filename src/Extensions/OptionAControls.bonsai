@@ -23,8 +23,8 @@
               <Name>TeensyEvents</Name>
             </Expression>
             <Expression xsi:type="VisualizerMapping"/>
-            <Expression xsi:type="SubscribeSubject">
-              <Name>IsTeensyReady</Name>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="option:HsfpOptionACanStart"/>
             </Expression>
             <Expression xsi:type="PropertyMapping">
               <PropertyMappings>

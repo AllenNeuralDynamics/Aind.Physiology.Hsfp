@@ -169,6 +169,21 @@ public class HsfpOptionAWriteChannel
     }
 }
 
+[Description("Enables Start after DCAM capture and the verified Teensy are both ready.")]
+public class HsfpOptionACanStart : Source<bool>
+{
+    public override IObservable<bool> Generate()
+    {
+        return Observable.Interval(TimeSpan.FromMilliseconds(100))
+            .Select(_ =>
+            {
+                var run = HsfpOptionARun.Current;
+                return run != null && run.CanStart;
+            })
+            .DistinctUntilChanged();
+    }
+}
+
 [Description("Polls frame counts for the UI and completes automatically once the bounded recording has drained.")]
 public class HsfpOptionAProgress : Source<string>
 {
@@ -213,6 +228,7 @@ public class HsfpOptionASaveStatus
                 .Finally(() =>
                 {
                     var run = HsfpOptionARun.Current;
+                    HsfpOptionARun.Current = null;
                     if (run != null) run.WriteSummary(termination, error);
                 });
         });

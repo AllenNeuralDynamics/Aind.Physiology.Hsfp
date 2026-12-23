@@ -49,6 +49,8 @@ def test_option_a_routes_from_raw_camera_into_bundles_without_camera_bundling():
     _connected(camera, "HsfpOptionARoute", "GroupBy")
     camera_element = _nodes(camera)[_index(camera, "HsfpCamera")].find("b:Combinator", NS)
     assert [element.text for element in camera_element.findall("{*}EnableBundling")] == ["false"]
+    camera_group = _nodes(graph).index(named_group(_nodes(graph), "Camera"))
+    assert not any(int(edge.get("From")) == camera_group for edge in graph.find("b:Edges", NS))
 
 
 def test_verified_drain_and_abort_share_same_close_path():
@@ -110,8 +112,7 @@ def test_control_panels_use_default_layout_styles_and_start_disabled():
     assert start.findtext(f"{gui}Enabled") == "false"
     graph = controls.find("b:Nodes/b:Expression/b:Workflow", NS)
     start_index = _nodes(graph).index(start)
-    ready_index = next(i for i, node in enumerate(_nodes(graph))
-                       if node.findtext("b:Name", namespaces=NS) == "IsTeensyReady")
+    ready_index = _index(graph, "HsfpOptionACanStart")
     mapper_index = ready_index + 1
     assert _nodes(graph)[mapper_index].find("b:PropertyMappings/b:Property", NS).get("Name") == "Enabled"
     assert _links(graph, ready_index, mapper_index) and _links(graph, mapper_index, start_index)

@@ -1,7 +1,23 @@
 diff --git a/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs b/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
-index ccad1b4..170027b 100644
+index ccad1b4..cb64610 100644
 --- a/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
 +++ b/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
+@@ -31,7 +31,6 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         private Channel<IFrameContainer> _procToRx;
+         private Subject<IFrameContainer> _subject;
+         private CancellationTokenSource _cts;
+-        private IObserver<IFrameContainer> _observer;
+         private DCAM_MANAGER _dcamManager;
+         private UnmanagedFramePool _framePool;            // Preallocated unmanaged buffers
+         private Thread _acquisitionThread;
+@@ -48,6 +47,7 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         private int _bufferCount;
+         private bool disposedValue;
+         private bool isInitialized;
++        private bool bufferAllocated;
+         private bool _isPaused;
+         private volatile bool _isMono16;
+         private volatile bool _acquiring = true;
 @@ -74,6 +74,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
              set { _acquiring = value; }
          }
@@ -11,7 +27,62 @@ index ccad1b4..170027b 100644
          internal bool IsConfigMode { get; set; }
          public bool IsMono16 { get; set; }
  
-@@ -367,6 +369,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -252,12 +254,23 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         {
+             return Observable.Create<IFrameContainer>(observer =>
+             {
+-                TryStartAcquisitionPipeline(observer);
++                try
++                {
++                    StartAcquisitionPipeline();
++                }
++                catch (Exception ex)
++                {
++                    ConsoleLogger.LogError(ex);
++                    try { Dispose(); }
++                    catch (Exception cleanupError) { ConsoleLogger.LogError(cleanupError); }
++                    observer.OnError(ex);
++                    return Disposable.Empty;
++                }
+                 var sub = _subject.ObserveOn(TaskPoolScheduler.Default).Subscribe(observer);
+                 return Disposable.Create(() =>
+                 {
+                     sub.Dispose();
+-                    StopAcquisitionPipeline();
++                    Dispose();
+                 });
+             });
+         }
+@@ -323,27 +336,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+             return _dcamManager.cap_status();
+         }
+ 
+-        private void TryStartAcquisitionPipeline(IObserver<IFrameContainer> observer)
+-        {
+-            try
+-            {
+-                StartAcquisitionPipeline(observer);
+-            }
+-            catch (Exception ex)
+-            {
+-                ConsoleLogger.LogError(ex);
+-            }
+-        }
+-
+         /// <summary>
+         /// Starts the acquisition pipeline.
+         /// </summary>
+-        /// <param name="observer"></param>
+-        private void StartAcquisitionPipeline(IObserver<IFrameContainer> observer)
++        private void StartAcquisitionPipeline()
+         {
+             disposedValue = false;
+             _isPaused = false;
+-            _observer = observer;
+             _cts = new CancellationTokenSource();
+             _subject = new Subject<IFrameContainer>();
+             _acqToProc = Channel.CreateBounded<AcquisitionPacket>(
+@@ -367,6 +366,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
              AllocateBuffer();
  
              _framePool = new UnmanagedFramePool(_bytesPerFrame, _bufferCount, true);
@@ -20,18 +91,98 @@ index ccad1b4..170027b 100644
  
              _numWorkers = 2;
              _acquisitionThread = new Thread(() => AcquisitionLoop(_cts.Token))
-@@ -508,8 +512,9 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -487,17 +488,6 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+             }
+         }
+ 
+-        /// <summary>
+-        /// Stop acquisition pipeline
+-        /// </summary>
+-        private void StopAcquisitionPipeline()
+-        {
+-            _observer?.OnCompleted();
+-            if (!_isPaused)
+-                StopCapture();
+-            Dispose();
+-        }
+-
+         /// <summary>
+         /// Initialize the <see cref="DCAM_API_MANAGER"/> and open the camera. Also initialize the cameras props and optionally
+         /// load settings from disk.
+@@ -506,30 +496,40 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         {
+             if (isInitialized)
                  return;
-             if (!DCAM_API_MANAGER.init())
+-            if (!DCAM_API_MANAGER.init())
++            const int maxAttempts = 3;
++            for (int attempt = 1; ; attempt++)
              {
-+                int errorCode = DCAM_API_MANAGER.m_lasterr;
++                if (DCAM_API_MANAGER.init()) break;
++
++                DCAMERR error = DCAM_API_MANAGER.m_lasterr;
                  DCAM_API_MANAGER.uninit();
 -                throw new ApiInitializationException();
-+                throw new ApiInitializationException($"Failed to initialize DCAM API (0x{errorCode:X8}).");
++                if (error != DCAMERR.NOCAMERA || attempt == maxAttempts)
++                    throw new ApiInitializationException($"Failed to initialize DCAM API (0x{(int)error:X8}) on attempt {attempt}.");
++
++                Console.WriteLine($"DCAM initialization attempt {attempt}/{maxAttempts} returned NOCAMERA (0x80000206). Retrying.");
++                Thread.Sleep(250);
              }
  
              _dcamManager = new DCAM_MANAGER();
-@@ -752,10 +757,15 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+             if (!_dcamManager.dev_open(0))
+             {
++                int errorCode = _dcamManager.m_lasterr;
++                _dcamManager = null;
+                 DCAM_API_MANAGER.uninit();
+-                throw new OpenCameraException();
++                throw new OpenCameraException($"Failed to open DCAM device 0 (0x{errorCode:X8}).");
+             }
+ 
+-            InitProps();
+-            TryLoadSettings();
+-            //if (_instance.CameraProps == null && !string.IsNullOrEmpty(_instance.SettingsPath))
+-            //{
+-            //    InitProps();
+-            //    TryLoadSettings();
+-            //}
+-            //else
+-            //    InitProps();
+-
+             isInitialized = true;
++            try
++            {
++                InitProps();
++                TryLoadSettings();
++            }
++            catch
++            {
++                CloseAndDeinit();
++                throw;
++            }
+         }
+ 
+         /// <summary>
+@@ -537,11 +537,15 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         /// </summary>
+         private void CloseAndDeinit()
+         {
+-            if (!_dcamManager.dev_close())
++            bool closed = _dcamManager.dev_close();
++            bool uninitialized = DCAM_API_MANAGER.uninit();
++            _dcamManager = null;
++            isInitialized = false;
++            bufferAllocated = false;
++            if (!closed)
+                 throw new OpenCameraException("Failed to close camera");
+-            if (!DCAM_API_MANAGER.uninit())
++            if (!uninitialized)
+                 throw new ApiInitializationException("Failed to uninitialize DCAM API.");
+-            isInitialized = false;
+         }
+ 
+         /// <summary>
+@@ -752,10 +756,16 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                  throw new PropertyException();
              var frameRate = 0.0;
              frameRateProp.getvalue(ref frameRate);
@@ -47,10 +198,27 @@ index ccad1b4..170027b 100644
 +            if (!_dcamManager.buf_alloc(bufferCount))
                  throw new BufferAllocationException();
 +            _bufferCount = bufferCount;
++            bufferAllocated = true;
          }
  
          /// <summary>
-@@ -796,6 +806,12 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -766,6 +776,7 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+             if (!_dcamManager.buf_release())
+                 throw new BufferAllocationException("Failed to release buffer.");
+ 
++            bufferAllocated = false;
+             BufferReleased?.Invoke(this, EventArgs.Empty);
+         }
+ 
+@@ -776,6 +787,7 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         {
+             if (!_dcamManager.cap_start())
+                 throw new StartCaptureException();
++            if (_instance.BufferFrameCount > 0) Console.WriteLine("DCAM capture armed.");
+             AcquisitionStarted?.Invoke(this, EventArgs.Empty);
+         }
+ 
+@@ -796,6 +808,12 @@ namespace AllenNeuralDynamics.HamamatsuCamera
          /// <param name="token">Cancellation token</param>
          private unsafe void AcquisitionLoop(CancellationToken token)
          {
@@ -63,7 +231,27 @@ index ccad1b4..170027b 100644
              using (var waiter = new DCAM_WAIT_MANAGER(ref _dcamManager))
              {
                  _dcamManager.m_capmode = DCAMCAP_START.SEQUENCE;
-@@ -853,7 +869,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -815,7 +833,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                             _pausedWorkers.Signal();
+ 
+                             // Wait until resume is signaled
+-                            _resumeEvent.Wait(token);
++                            _resumeEvent.Wait();
++                            if (token.IsCancellationRequested) break;
+                             _resumedWorkers.Signal();
+                         }
+                         else if (_acquiring)
+@@ -831,7 +850,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                                     _pausedWorkers.Signal();
+ 
+                                     // Wait until resume is signaled
+-                                    _resumeEvent.Wait(token);
++                                    _resumeEvent.Wait();
++                                    if (token.IsCancellationRequested) break;
+                                     _resumedWorkers.Signal();
+                                     Thread.SpinWait(10);
+                                     continue;
+@@ -853,7 +873,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                                      continue;
  
                                  if (frameCount < previousFrameCount) previousFrameCount = 0;
@@ -78,7 +266,7 @@ index ccad1b4..170027b 100644
                                  // Include bufIndex: it is the newest completed frame. Excluding it holds the
                                  // final frame of a trigger stretch until the next stretch begins.
                                  for (var offset = unread - 1; offset >= 0; offset--)
-@@ -861,10 +883,18 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -861,10 +887,18 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                                      var index = (bufIndex - offset + _bufferCount) % _bufferCount;
                                      var frame = new DCAMBUF_FRAME(index);
                                      if (!_dcamManager.buf_lockframe(ref frame))
@@ -97,7 +285,23 @@ index ccad1b4..170027b 100644
  
                                      var srcBytes = frame.rowbytes * frame.height;
  
-@@ -898,6 +928,16 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -888,16 +922,31 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                                 }
+                                 previousFrameCount = frameCount;
+                             }
+-                            StopCapture();
++                            if (!token.IsCancellationRequested) StopCapture();
+                         }
+                         else
+                             Thread.SpinWait(1);
+                     }
+ 
+                 }
++                catch (Exception ex)
++                {
++                    ConsoleLogger.LogError(ex);
++                    if (!token.IsCancellationRequested) _subject.OnError(ex);
++                }
                  finally
                  {
                      _dcamManager.cap_stop();
@@ -114,11 +318,108 @@ index ccad1b4..170027b 100644
                  }
              }
          }
+@@ -939,7 +988,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                     _pausedWorkers.Signal();
+ 
+                     // Wait until resume is signaled
+-                    _resumeEvent.Wait(token);
++                    _resumeEvent.Wait();
++                    if (token.IsCancellationRequested) break;
+                     _resumedWorkers.Signal();
+                     prevRawId = 0;
+                     overflow = 0;
+@@ -1356,7 +1406,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                     _pausedWorkers.Signal();
+ 
+                     // Wait until resume is signaled
+-                    _resumeEvent.Wait(token);
++                    _resumeEvent.Wait();
++                    if (token.IsCancellationRequested) break;
+                     _resumedWorkers.Signal();
+ 
+                     continue;
+@@ -1429,51 +1480,35 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         /// <param name="disposing"></param>
+         private void Dispose(bool disposing)
+         {
+-            if (disposedValue) return;
+-
+-            if (disposing)
+-            {
+-                try
+-                {
+-                    _cts.Cancel();
+-
+-                    if(_isPaused)
+-                    {
+-                        _resumedWorkers = new CountdownEvent(_numWorkers);
+-                        _pauseEvent.Reset();
+-                        _pausedWorkers.Reset();
+-                        _resumeEvent.Set();
+-                        _resumedWorkers.Wait();
+-                        _resumeEvent.Reset();
+-                        _resumedWorkers.Reset();
+-                    }
+-                    // Wait threads to finish
+-                    _acquisitionThread?.Join();
+-                    _processingThread?.Join();
+-                    _writingThread?.Join();
+-                    _rxThread?.Join();
+-                }
+-                catch (Exception ex)
+-                {
+-                    ConsoleLogger.LogError(ex);
+-                }
+-
+-                // Dispose channel
+-                _acqToProc.Writer.Complete();
+-                _procToWrite?.Writer.Complete();
+-                _procToRx.Writer.Complete();
++            if (disposedValue || !disposing) return;
++            disposedValue = true;
+ 
+-                // Dispose frame pool
+-                _framePool?.Dispose();
++            // Wake paused workers after cancellation. The acquisition thread owns cap_stop.
++            _cts?.Cancel();
++            _resumeEvent.Set();
++            if (_acquisitionThread?.IsAlive == true) _acquisitionThread.Join();
++            if (_processingThread?.IsAlive == true) _processingThread.Join();
++            if (_writingThread?.IsAlive == true) _writingThread.Join();
++            if (_rxThread?.IsAlive == true) _rxThread.Join();
++            _resumeEvent.Reset();
++            _pauseEvent.Reset();
+ 
+-                // Dispose CTS
+-                _cts.Dispose();
++            _acqToProc?.Writer.TryComplete();
++            _procToWrite?.Writer.TryComplete();
++            _procToRx?.Writer.TryComplete();
++            _framePool?.Dispose();
++            _framePool = null;
++            _cts?.Dispose();
++            _cts = null;
+ 
+-                if (!_isPaused)
+-                    ReleaseBuffer();
+-                CloseAndDeinit();
++            try
++            {
++                if (bufferAllocated) ReleaseBuffer();
++            }
++            finally
++            {
++                if (isInitialized) CloseAndDeinit();
+             }
+-            disposedValue = true;
+         }
+ 
+         public void Dispose()
 diff --git a/src/AllenNeuralDynamics.HamamatsuCamera/Nodes/C13440.cs b/src/AllenNeuralDynamics.HamamatsuCamera/Nodes/C13440.cs
-index 5437684..456de78 100644
+index 5437684..72c56ad 100644
 --- a/src/AllenNeuralDynamics.HamamatsuCamera/Nodes/C13440.cs
 +++ b/src/AllenNeuralDynamics.HamamatsuCamera/Nodes/C13440.cs
-@@ -73,6 +73,20 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+@@ -73,6 +73,29 @@ namespace AllenNeuralDynamics.HamamatsuCamera
          /// </summary>
          public int BundleSize { get; set; } = 1;
  
@@ -135,6 +436,15 @@ index 5437684..456de78 100644
 +        [XmlIgnore]
 +        [Browsable(false)]
 +        public int AllocatedBufferFrames => _capture.BufferCount;
++
++        /// <summary>
++        /// Notifies listeners after DCAM has started capture and can accept triggers.
++        /// </summary>
++        public event EventHandler AcquisitionStarted
++        {
++            add { _capture.AcquisitionStarted += value; }
++            remove { _capture.AcquisitionStarted -= value; }
++        }
 +
          /// <summary>
          /// Optional path to a settings .xml file.
