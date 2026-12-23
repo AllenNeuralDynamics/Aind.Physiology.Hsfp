@@ -1,1 +1,1 @@
-powershell -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -ExecutionPolicy Bypass -File "%~dp0setup.ps1"
