@@ -1,0 +1,100 @@
+diff --git a/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs b/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
+index ccad1b4..4277c28 100644
+--- a/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
++++ b/src/AllenNeuralDynamics.HamamatsuCamera/Helpers/CameraCapture.cs
+@@ -21,7 +21,7 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+     {
+         private byte[] _mono8LookupTable;
+         private ushort[] _mono16LookupTable;
+-        private const double _targetBundleRate = 10;
++        private const int CaptureBufferFrames = 200;
+         private const double _targetConfigModeRate = 40;    // 40Hz
+         private const int _channelCapacity = 4096;
+         private readonly C13440 _instance;
+@@ -367,6 +367,7 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+             AllocateBuffer();
+ 
+             _framePool = new UnmanagedFramePool(_bytesPerFrame, _bufferCount, true);
++            Console.WriteLine($"DCAM buffer allocated: ring_frames={_bufferCount} copy_pool_frames={_bufferCount}");
+ 
+             _numWorkers = 2;
+             _acquisitionThread = new Thread(() => AcquisitionLoop(_cts.Token))
+@@ -747,15 +748,9 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         /// </summary>
+         private void AllocateBuffer()
+         {
+-            var frameRateProp = _instance.CameraProps.FirstOrDefault(prop => prop.m_idProp == DCAMIDPROP.INTERNALFRAMERATE);
+-            if (frameRateProp == null)
+-                throw new PropertyException();
+-            var frameRate = 0.0;
+-            frameRateProp.getvalue(ref frameRate);
+-            var targetBufferCount = Math.Ceiling(frameRate / _targetBundleRate);
+-            _bufferCount = (int)Math.Max(10, targetBufferCount);
+-            if (!_dcamManager.buf_alloc(_bufferCount))
++            if (!_dcamManager.buf_alloc(CaptureBufferFrames))
+                 throw new BufferAllocationException();
++            _bufferCount = CaptureBufferFrames;
+         }
+ 
+         /// <summary>
+@@ -796,6 +791,12 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+         /// <param name="token">Cancellation token</param>
+         private unsafe void AcquisitionLoop(CancellationToken token)
+         {
++            long ringOverrunEvents = 0;
++            long ringOverwrittenFrames = 0;
++            long copyPoolExhaustionEvents = 0;
++            long copyPoolSkippedFrames = 0;
++            long frameLockFailures = 0;
++
+             using (var waiter = new DCAM_WAIT_MANAGER(ref _dcamManager))
+             {
+                 _dcamManager.m_capmode = DCAMCAP_START.SEQUENCE;
+@@ -853,7 +854,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                                     continue;
+ 
+                                 if (frameCount < previousFrameCount) previousFrameCount = 0;
+-                                var unread = Math.Min(frameCount - previousFrameCount, _bufferCount);
++                                int pending = frameCount - previousFrameCount;
++                                int unread = Math.Min(pending, _bufferCount);
++                                if (pending > unread)
++                                {
++                                    ringOverrunEvents++;
++                                    ringOverwrittenFrames += pending - unread;
++                                }
+                                 // Include bufIndex: it is the newest completed frame. Excluding it holds the
+                                 // final frame of a trigger stretch until the next stretch begins.
+                                 for (var offset = unread - 1; offset >= 0; offset--)
+@@ -861,10 +868,18 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                                     var index = (bufIndex - offset + _bufferCount) % _bufferCount;
+                                     var frame = new DCAMBUF_FRAME(index);
+                                     if (!_dcamManager.buf_lockframe(ref frame))
++                                    {
++                                        frameLockFailures++;
+                                         continue;
++                                    }
+                                     // Rent unmanaged destination buffer
+                                     if (!_framePool.TryRent(out IntPtr dstPtr))
++                                    {
++                                        copyPoolExhaustionEvents++;
++                                        // The current frame and the remaining newer frames are skipped.
++                                        copyPoolSkippedFrames += offset + 1;
+                                         break;
++                                    }
+ 
+                                     var srcBytes = frame.rowbytes * frame.height;
+ 
+@@ -898,6 +913,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
+                 finally
+                 {
+                     _dcamManager.cap_stop();
++
++                    // Report once after acquisition to keep console I/O out of the frame loop.
++                    Console.WriteLine(
++                        $"DCAM buffer summary: ring_overrun_events={ringOverrunEvents} " +
++                        $"ring_overwritten_frames={ringOverwrittenFrames} " +
++                        $"copy_pool_exhaustion_events={copyPoolExhaustionEvents} " +
++                        $"copy_pool_skipped_frames={copyPoolSkippedFrames} frame_lock_failures={frameLockFailures}");
+                 }
+             }
+         }

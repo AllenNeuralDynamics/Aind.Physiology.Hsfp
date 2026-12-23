@@ -2,3 +2,4 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.bonsai text
+/.bonsai/option-a-camera-buffer.patch text eol=lf whitespace=-blank-at-eol

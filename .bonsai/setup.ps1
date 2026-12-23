@@ -16,5 +16,11 @@ if (!(Test-Path "./Bonsai.exe")) {
     Move-Item -Path "temp.config" "NuGet.config" -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "temp.zip"
 }
-& .\Bonsai.exe --no-editor
-Pop-Location
+try {
+    & .\prepare-option-a-camera.ps1
+    & .\Bonsai.exe --no-editor
+    if ($LASTEXITCODE -ne 0) { throw "Bonsai package setup failed." }
+}
+finally {
+    Pop-Location
+}
