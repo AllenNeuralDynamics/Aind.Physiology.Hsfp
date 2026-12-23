@@ -52,11 +52,11 @@ public class ToHsfpFrame
 
     public IObservable<HsfpFrame> Process(IObservable<Frame> frames, IObservable<Tuple<Pins, double>> edges)
     {
-        return Observable.Defer(() =>
+        return Observable.Create<HsfpFrame>(observer =>
         {
-            var timing = Rig.Timing;
-            var channels = HsfpChannels.Get(Rig);
-            var framePeriodSeconds = timing.FramePeriodUs / 1e6;
+            var rig = Rig;
+            var channels = HsfpChannels.Get(rig);
+            var framePeriodSeconds = rig.Timing.FramePeriodUs / 1e6;
             var pending = new Queue<Frame>();
             var pendingLimit = (int)Math.Ceiling(1 / framePeriodSeconds);
             double? startSeconds = null;
@@ -64,26 +64,43 @@ public class ToHsfpFrame
             long? lastCounter = null;
             var routingLost = false;
 
-            // The first IO0 report anchors Harp time. Later Harp events may be missing without shifting any block.
-            // Merge serializes the camera and Harp callbacks. Keep the first camera frames if the report comes late.
-            var cameraStart = edges.Where(edge => (edge.Item1 & Pins.Pin0) != 0).Take(1)
-                .Select(edge => (Frame: (Frame)null, Seconds: edge.Item2));
-            var input = cameraStart.Merge(frames.Select(frame => (Frame: frame, Seconds: 0.0)));
-            return input.SelectMany(sample => Route(sample.Frame, sample.Seconds))
-                .Select(TagBlockFrame)
-                .Where(frame => frame != null);
-
-            IEnumerable<Frame> Route(Frame frame, double seconds)
+            Action<Frame> publishFrame = frame =>
             {
-                if (routingLost) yield break;
+                if (routingLost) return;
+                var counter = (long)frame.FrameCounter;
+                if (!lastCounter.HasValue) firstCounter = counter;
+                else if (counter <= lastCounter.Value)
+                {
+                    routingLost = true;
+                    Console.WriteLine("Option A camera counter did not advance. Frame routing paused until the next acquisition.");
+                    return;
+                }
+                else if (counter > lastCounter.Value + 1)
+                    Console.WriteLine("Option A camera counter gap between {0} and {1}.", lastCounter.Value, counter);
+                lastCounter = counter;
+
+                var offset = counter - firstCounter;
+                var index = (int)(offset / HsfpTriggerSchedule.FramesPerLightSource % channels.Count);
+                var seconds = startSeconds.Value + offset * framePeriodSeconds;
+                observer.OnNext(new HsfpFrame(frame.Image, channels[index].Channel, index, counter, frame.Timestamp, seconds));
+            };
+
+            // Only the first IO0 report anchors Harp time. Merge serializes the camera and Harp callbacks.
+            var cameraStart = edges.Where(edge => (edge.Item1 & Pins.Pin0) != 0).Take(1)
+                .Select(edge => Tuple.Create((Frame)null, edge.Item2));
+            var input = cameraStart.Merge(frames.Select(frame => Tuple.Create(frame, 0.0)));
+            return input.Subscribe(sample =>
+            {
+                if (routingLost) return;
+                var frame = sample.Item1;
                 if (frame == null)
                 {
-                    startSeconds = seconds;
-                    while (pending.Count > 0) yield return pending.Dequeue();
+                    startSeconds = sample.Item2;
+                    while (pending.Count > 0) publishFrame(pending.Dequeue());
                 }
                 else if (startSeconds.HasValue)
                 {
-                    yield return frame;
+                    publishFrame(frame);
                 }
                 else if (pending.Count >= pendingLimit)
                 {
@@ -95,28 +112,7 @@ public class ToHsfpFrame
                 {
                     pending.Enqueue(frame);
                 }
-            }
-
-            HsfpFrame TagBlockFrame(Frame frame)
-            {
-                if (routingLost) return null;
-                var counter = (long)frame.FrameCounter;
-                if (!lastCounter.HasValue) firstCounter = counter;
-                else if (counter <= lastCounter.Value)
-                {
-                    routingLost = true;
-                    Console.WriteLine("Option A camera counter did not advance. Frame routing paused until the next acquisition.");
-                    return null;
-                }
-                else if (counter > lastCounter.Value + 1)
-                    Console.WriteLine("Option A camera counter gap between {0} and {1}.", lastCounter.Value, counter);
-                lastCounter = counter;
-
-                var offset = counter - firstCounter;
-                var index = (int)(offset / HsfpTriggerSchedule.FramesPerLightSource % channels.Count);
-                var seconds = startSeconds.Value + offset * framePeriodSeconds;
-                return new HsfpFrame(frame.Image, channels[index].Channel, index, counter, frame.Timestamp, seconds);
-            }
+            }, observer.OnError, observer.OnCompleted);
         });
     }
 }
