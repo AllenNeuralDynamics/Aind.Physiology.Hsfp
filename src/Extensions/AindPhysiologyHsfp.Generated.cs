@@ -2127,17 +2127,15 @@ namespace AindPhysiologyHsfp
     /// Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     ///of the cuTTLefish board are derived exactly, without rounding.
     ///
-    ///The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    ///order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    ///periods.
+    ///The camera is triggered once per frame on channel 0. Option A cycles through the light sources in channel
+    ///order, seven frames per light source at the configured camera period.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCodeAttribute("Bonsai.Sgen", "0.9.0.0 (Newtonsoft.Json v13.0.0.0)")]
     [System.ComponentModel.DescriptionAttribute(@"Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     of the cuTTLefish board are derived exactly, without rounding.
 
-    The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    periods.")]
+    The camera is triggered once per frame on channel 0. Option A cycles through the light sources in channel
+    order, seven frames per light source at the configured camera period.")]
     [Bonsai.WorkflowElementCategoryAttribute(Bonsai.ElementCategory.Source)]
     [Bonsai.CombinatorAttribute(MethodName="Generate")]
     public partial class TriggerTiming
@@ -2168,12 +2166,10 @@ namespace AindPhysiologyHsfp
         }
     
         /// <summary>
-        /// Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each light source is sampled at 1e6 / (frame_period_us * number of light sources).
+        /// Time (us) between consecutive camera triggers.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("frame_period_us")]
-        [System.ComponentModel.DescriptionAttribute("Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_peri" +
-            "od_us, and each light source is sampled at 1e6 / (frame_period_us * number of li" +
-            "ght sources).")]
+        [System.ComponentModel.DescriptionAttribute("Time (us) between consecutive camera triggers.")]
         public int FramePeriodUs
         {
             get
@@ -2204,10 +2200,10 @@ namespace AindPhysiologyHsfp
         }
     
         /// <summary>
-        /// Time (us) each light source stays on in its frame.
+        /// Time (us) each light source stays on in its block.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("light_source_on_duration_us")]
-        [System.ComponentModel.DescriptionAttribute("Time (us) each light source stays on in its frame.")]
+        [System.ComponentModel.DescriptionAttribute("Time (us) each light source stays on in its block.")]
         public int LightSourceOnDurationUs
         {
             get
@@ -2221,11 +2217,11 @@ namespace AindPhysiologyHsfp
         }
     
         /// <summary>
-        /// Time (us) from the rising edge of the camera trigger to the light source turning on, in the light source's frame.
+        /// Time (us) from the rising edge of the camera trigger to the light source turning on, in the first frame of the light source's block.
         /// </summary>
         [Newtonsoft.Json.JsonPropertyAttribute("light_source_delay_us")]
         [System.ComponentModel.DescriptionAttribute("Time (us) from the rising edge of the camera trigger to the light source turning " +
-            "on, in the light source\'s frame.")]
+            "on, in the first frame of the light source\'s block.")]
         public int LightSourceDelayUs
         {
             get

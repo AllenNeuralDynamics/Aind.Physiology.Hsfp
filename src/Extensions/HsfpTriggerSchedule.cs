@@ -1,19 +1,23 @@
 using AllenNeuralDynamics.Cuttlefish;
 using System;
-using System.Collections.Generic;
 
 /// <summary>
 /// Derives the cuTTLefish PWM outputs from the rig, in integer microseconds. Mirrors
 /// <c>TriggerTiming.camera_schedule</c> and <c>TriggerTiming.light_source_schedule</c> in the Python package.
 /// </summary>
 /// <remarks>
-/// The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-/// order, skipping unused channels: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its
-/// period is exactly L camera periods. Every value is an integer number of microseconds, and the firmware schedules
-/// edges on absolute deadlines, so the light sources stay phase-locked to the camera for the whole session.
+/// The camera is triggered on channel 0. Light sources fire in channel order, skipping unused channels.
+/// Option A uses seven consecutive frames per light source at the configured camera period.
 /// </remarks>
 public static class HsfpTriggerSchedule
 {
+    public const int FramesPerLightSource = 7;
+
+    public static long LightSourceBlockUs(AindPhysiologyHsfp.TriggerTiming timing)
+    {
+        return (long)timing.FramePeriodUs * FramesPerLightSource;
+    }
+
     /// <summary>PWM output of the camera trigger (channel 0).</summary>
     public static PwmSettingsPayload Camera(AindPhysiologyHsfp.AindPhysioHsfpRig rig)
     {
@@ -30,8 +34,11 @@ public static class HsfpTriggerSchedule
         {
             throw new ArgumentOutOfRangeException("channel", "The channel has no light source in the rig.");
         }
-        var frame = (long)timing.FramePeriodUs;
-        return Create(channel.Index * frame + timing.LightSourceDelayUs, timing.LightSourceOnDurationUs, count * frame);
+        var block = LightSourceBlockUs(timing);
+        var period = count * block;
+        if (timing.LightSourceOnDurationUs == period)
+            throw new ArgumentException("A single light source needs time to turn off between pulses.", "rig");
+        return Create(channel.Index * block + timing.LightSourceDelayUs, timing.LightSourceOnDurationUs, period);
     }
 
     /// <summary>Camera frame rate (Hz), or 0 if the rig does not define the timing.</summary>
@@ -58,9 +65,9 @@ public static class HsfpTriggerSchedule
         {
             throw new ArgumentException("The camera trigger must be shorter than the frame period.", "rig");
         }
-        if ((long)timing.LightSourceDelayUs + timing.LightSourceOnDurationUs > timing.FramePeriodUs)
+        if (timing.LightSourceDelayUs >= timing.FramePeriodUs || timing.LightSourceOnDurationUs > LightSourceBlockUs(timing))
         {
-            throw new ArgumentException("The light source pulse must end within its frame, or it would overlap the next light source.", "rig");
+            throw new ArgumentException("Light source timing would overlap the next light source or start after the first frame.", "rig");
         }
         return timing;
     }

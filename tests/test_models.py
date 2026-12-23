@@ -25,12 +25,12 @@ def _rig(**kwargs) -> AindPhysioHsfpRig:
     )
 
 
-def test_five_light_sources_match_the_previous_hard_coded_schedule():
+def test_five_light_sources_use_seven_frames_at_the_default_camera_period():
     rig = _rig()
     assert list(rig.light_sources()) == [1, 2, 3, 4, 5]
     assert rig.camera_schedule() == PwmSchedule(offset_us=0, on_duration_us=100, off_duration_us=6567)
     assert rig.light_source_schedules() == {
-        i + 1: PwmSchedule(offset_us=6667 * i, on_duration_us=1000, off_duration_us=32335) for i in range(5)
+        i + 1: PwmSchedule(offset_us=6667 * 7 * i, on_duration_us=1000, off_duration_us=232345) for i in range(5)
     }
 
 
@@ -53,16 +53,30 @@ def test_schedules_are_phase_locked(used, frame_period_us, delay):
     assert list(schedules) == used
     assert camera.period_us == frame_period_us
     for index, schedule in enumerate(schedules.values()):
-        # Exactly one camera period per light source, no remainder, so no light source drifts against the camera.
-        assert schedule.period_us == len(used) * camera.period_us
-        # The k-th used channel fires `delay` after the camera trigger of frame k and ends within that frame.
-        assert schedule.offset_us == index * camera.period_us + delay
-        assert schedule.offset_us + schedule.on_duration_us <= (index + 1) * camera.period_us
+        block = 7 * camera.period_us
+        assert schedule.period_us == len(used) * block
+        assert schedule.offset_us == index * block + delay
+        assert schedule.on_duration_us <= block
 
 
-def test_light_source_pulse_must_fit_its_frame():
-    with pytest.raises(ValidationError, match="must end within its frame"):
-        TriggerTiming(frame_period_us=5000, light_source_on_duration_us=4000, light_source_delay_us=1500)
+def test_option_a_pulses_span_seven_frames():
+    rig = _rig(
+        timing=TriggerTiming(
+            frame_period_us=517,
+            camera_trigger_duration_us=50,
+            light_source_on_duration_us=3619,
+            light_source_delay_us=15,
+        )
+    )
+    assert rig.camera_schedule() == PwmSchedule(offset_us=0, on_duration_us=50, off_duration_us=467)
+    assert rig.light_source_schedules() == {
+        i + 1: PwmSchedule(offset_us=15 + i * 3619, on_duration_us=3619, off_duration_us=14476) for i in range(5)
+    }
+
+
+def test_light_source_pulse_must_fit_its_block():
+    with pytest.raises(ValidationError, match="would overlap the next light source"):
+        TriggerTiming(frame_period_us=5000, light_source_on_duration_us=35001, light_source_delay_us=1500)
 
 
 def test_camera_trigger_must_be_shorter_than_the_frame():

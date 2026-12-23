@@ -699,11 +699,11 @@
       "type": "object"
     },
     "TriggerTiming": {
-      "description": "Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs\nof the cuTTLefish board are derived exactly, without rounding.\n\nThe camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel\norder: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame\nperiods.",
+      "description": "Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs\nof the cuTTLefish board are derived exactly, without rounding.\n\nThe camera is triggered once per frame on channel 0. Option A cycles through the light sources in channel\norder, seven frames per light source at the configured camera period.",
       "properties": {
         "frame_period_us": {
           "default": 6667,
-          "description": "Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each light source is sampled at 1e6 / (frame_period_us * number of light sources).",
+          "description": "Time (us) between consecutive camera triggers.",
           "maximum": 1000000,
           "minimum": 10,
           "title": "Frame Period Us",
@@ -718,14 +718,14 @@
         },
         "light_source_on_duration_us": {
           "default": 1000,
-          "description": "Time (us) each light source stays on in its frame.",
+          "description": "Time (us) each light source stays on in its block.",
           "minimum": 1,
           "title": "Light Source On Duration Us",
           "type": "integer"
         },
         "light_source_delay_us": {
           "default": 0,
-          "description": "Time (us) from the rising edge of the camera trigger to the light source turning on, in the light source's frame.",
+          "description": "Time (us) from the rising edge of the camera trigger to the light source turning on, in the first frame of the light source's block.",
           "minimum": 0,
           "title": "Light Source Delay Us",
           "type": "integer"

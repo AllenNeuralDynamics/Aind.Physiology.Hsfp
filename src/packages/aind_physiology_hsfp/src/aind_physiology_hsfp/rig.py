@@ -12,6 +12,9 @@ CAMERA_CHANNEL = 0
 LIGHT_SOURCE_CHANNELS = tuple(range(1, 8))
 """cuTTLefish channels that can trigger a light source."""
 
+FRAMES_PER_LIGHT_SOURCE = 7
+"""Consecutive frames in one Option A light-source block."""
+
 
 class PwmSchedule(BaseModel):
     """Settings of one cuTTLefish PWM output, in microseconds (mirrors the firmware PwmSettings register)."""
@@ -30,29 +33,27 @@ class TriggerTiming(BaseModel):
     """Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     of the cuTTLefish board are derived exactly, without rounding.
 
-    The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    periods.
+    The camera is triggered once per frame on channel 0. Option A cycles through the light sources in channel
+    order, seven frames per light source at the configured camera period.
     """
 
     frame_period_us: int = Field(
         default=6667,
         ge=10,
         le=1_000_000,
-        description="Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each "
-        "light source is sampled at 1e6 / (frame_period_us * number of light sources).",
+        description="Time (us) between consecutive camera triggers.",
     )
     camera_trigger_duration_us: int = Field(
         default=100, ge=1, description="Time (us) the camera trigger stays HIGH in each frame."
     )
     light_source_on_duration_us: int = Field(
-        default=1000, ge=1, description="Time (us) each light source stays on in its frame."
+        default=1000, ge=1, description="Time (us) each light source stays on in its block."
     )
     light_source_delay_us: int = Field(
         default=0,
         ge=0,
         description="Time (us) from the rising edge of the camera trigger to the light source turning on, in the "
-        "light source's frame.",
+        "first frame of the light source's block.",
     )
 
     @model_validator(mode="after")
@@ -62,12 +63,9 @@ class TriggerTiming(BaseModel):
                 f"The camera trigger ({self.camera_trigger_duration_us} us) must be shorter than the frame period "
                 f"({self.frame_period_us} us)."
             )
-        if self.light_source_delay_us + self.light_source_on_duration_us > self.frame_period_us:
-            raise ValueError(
-                f"The light source pulse (delay {self.light_source_delay_us} us + on "
-                f"{self.light_source_on_duration_us} us) must end within its frame ({self.frame_period_us} us), or it "
-                "would overlap the next light source."
-            )
+        available = FRAMES_PER_LIGHT_SOURCE * self.frame_period_us
+        if self.light_source_delay_us >= self.frame_period_us or self.light_source_on_duration_us > available:
+            raise ValueError("Light source timing would overlap the next light source or start after the first frame.")
         return self
 
     def camera_schedule(self) -> PwmSchedule:
@@ -82,10 +80,14 @@ class TriggerTiming(BaseModel):
         """PWM output of the ``index``-th of ``count`` light sources, in firing order."""
         if not 0 <= index < count:
             raise IndexError(f"Light source index {index} is out of range for {count} light sources.")
+        block = self.frame_period_us * FRAMES_PER_LIGHT_SOURCE
+        off_duration = count * block - self.light_source_on_duration_us
+        if off_duration == 0:
+            raise ValueError("A single light source needs time to turn off between pulses.")
         return PwmSchedule(
-            offset_us=index * self.frame_period_us + self.light_source_delay_us,
+            offset_us=index * block + self.light_source_delay_us,
             on_duration_us=self.light_source_on_duration_us,
-            off_duration_us=count * self.frame_period_us - self.light_source_on_duration_us,
+            off_duration_us=off_duration,
         )
 
 
