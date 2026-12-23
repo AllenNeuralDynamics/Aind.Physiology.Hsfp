@@ -5,19 +5,19 @@ index ccad1b4..170027b 100644
 @@ -74,6 +74,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
              set { _acquiring = value; }
          }
-
+ 
 +        internal int BufferCount => _bufferCount;
 +
          internal bool IsConfigMode { get; set; }
          public bool IsMono16 { get; set; }
-
+ 
 @@ -367,6 +369,8 @@ namespace AllenNeuralDynamics.HamamatsuCamera
              AllocateBuffer();
-
+ 
              _framePool = new UnmanagedFramePool(_bytesPerFrame, _bufferCount, true);
 +            if (_instance.BufferFrameCount > 0)
 +                Console.WriteLine($"DCAM buffer allocated: ring_frames={_bufferCount} copy_pool_frames={_bufferCount}");
-
+ 
              _numWorkers = 2;
              _acquisitionThread = new Thread(() => AcquisitionLoop(_cts.Token))
 @@ -508,8 +512,9 @@ namespace AllenNeuralDynamics.HamamatsuCamera
@@ -29,7 +29,7 @@ index ccad1b4..170027b 100644
 -                throw new ApiInitializationException();
 +                throw new ApiInitializationException($"Failed to initialize DCAM API (0x{errorCode:X8}).");
              }
-
+ 
              _dcamManager = new DCAM_MANAGER();
 @@ -752,10 +757,15 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                  throw new PropertyException();
@@ -48,7 +48,7 @@ index ccad1b4..170027b 100644
                  throw new BufferAllocationException();
 +            _bufferCount = bufferCount;
          }
-
+ 
          /// <summary>
 @@ -796,6 +806,12 @@ namespace AllenNeuralDynamics.HamamatsuCamera
          /// <param name="token">Cancellation token</param>
@@ -65,7 +65,7 @@ index ccad1b4..170027b 100644
                  _dcamManager.m_capmode = DCAMCAP_START.SEQUENCE;
 @@ -853,7 +869,13 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                                      continue;
-
+ 
                                  if (frameCount < previousFrameCount) previousFrameCount = 0;
 -                                var unread = Math.Min(frameCount - previousFrameCount, _bufferCount);
 +                                int pending = frameCount - previousFrameCount;
@@ -94,9 +94,9 @@ index ccad1b4..170027b 100644
 +                                        copyPoolSkippedFrames += offset + 1;
                                          break;
 +                                    }
-
+ 
                                      var srcBytes = frame.rowbytes * frame.height;
-
+ 
 @@ -898,6 +928,16 @@ namespace AllenNeuralDynamics.HamamatsuCamera
                  finally
                  {
@@ -121,7 +121,7 @@ index 5437684..456de78 100644
 @@ -73,6 +73,20 @@ namespace AllenNeuralDynamics.HamamatsuCamera
          /// </summary>
          public int BundleSize { get; set; } = 1;
-
+ 
 +        /// <summary>
 +        /// Number of frames allocated to both the DCAM ring buffer and the copy pool.
 +        /// Zero selects the driver's internal-frame-rate estimate.

@@ -15,7 +15,7 @@ $patch = Join-Path $PSScriptRoot "option-a-camera-buffer.patch"
 
 try {
     Write-Host "Building $packageId $version for this Option A checkout."
-    git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --branch 0.5.2 --depth 1 --single-branch https://github.com/AllenNeuralDynamics/AllenNeuralDynamics.HamamatsuCamera.git $driverSource
+    git -c core.autocrlf=false -c core.eol=lf -c advice.detachedHead=false clone --quiet --branch 0.5.2 --depth 1 --single-branch https://github.com/AllenNeuralDynamics/AllenNeuralDynamics.HamamatsuCamera.git $driverSource
     if ($LASTEXITCODE -ne 0) { throw "Could not fetch the pinned camera driver." }
 
     $actualCommit = git -C $driverSource rev-parse HEAD
@@ -23,7 +23,11 @@ try {
         throw "Camera driver source did not match $driverCommit."
     }
 
-    git -C $driverSource -c core.autocrlf=false apply $patch
+    # Use LF for both the source checkout and the patch passed to Git.
+    $lfPatch = Join-Path $driverSource "option-a-camera-buffer.patch"
+    $patchText = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n")
+    [IO.File]::WriteAllText($lfPatch, $patchText, [Text.UTF8Encoding]::new($false))
+    git -C $driverSource -c core.autocrlf=false -c core.eol=lf apply $lfPatch
     if ($LASTEXITCODE -ne 0) { throw "Could not apply the Option A camera patch." }
 
     $project = Join-Path $driverSource "src/AllenNeuralDynamics.HamamatsuCamera/AllenNeuralDynamics.HamamatsuCamera.csproj"
