@@ -59,7 +59,7 @@ public class HsfpSpectrumVisualizer
             var imageLock = new object();
             var latestImages = new Dictionary<int, IplImage>();
             var limits = new HsfpLimits();
-            var imageSub = images.Subscribe(frame =>
+            var imageSub = images.Where(frame => !frame.IsTransitionFrame).Subscribe(frame =>
             {
                 lock (imageLock) latestImages[frame.Channel] = frame.Image;
             }, observer.OnError);

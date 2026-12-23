@@ -12,7 +12,8 @@ using OpenCV.Net;
 /// <summary>A camera frame, tagged with the acquisition channel (light source) it was acquired under.</summary>
 public class HsfpFrame
 {
-    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds)
+    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds,
+        bool isTransitionFrame = false)
     {
         Image = image;
         Channel = channel;
@@ -20,6 +21,7 @@ public class HsfpFrame
         FrameCounter = frameCounter;
         Timestamp = timestamp;
         Seconds = seconds;
+        IsTransitionFrame = isTransitionFrame;
     }
 
     /// <summary>Raw camera image.</summary>
@@ -39,6 +41,9 @@ public class HsfpFrame
 
     /// <summary>Scheduled camera trigger time (Harp seconds) anchored to the first IO0 edge.</summary>
     public double Seconds { get; private set; }
+
+    /// <summary>Whether this is the first exposure in an Option A seven-frame block.</summary>
+    public bool IsTransitionFrame { get; private set; }
 }
 
 [Combinator]
@@ -81,8 +86,10 @@ public class ToHsfpFrame
 
                 var offset = counter - firstCounter;
                 var index = (int)(offset / HsfpTriggerSchedule.FramesPerLightSource % channels.Count);
+                var isTransitionFrame = offset % HsfpTriggerSchedule.FramesPerLightSource == 0;
                 var seconds = startSeconds.Value + offset * framePeriodSeconds;
-                observer.OnNext(new HsfpFrame(frame.Image, channels[index].Channel, index, counter, frame.Timestamp, seconds));
+                observer.OnNext(new HsfpFrame(frame.Image, channels[index].Channel, index, counter, frame.Timestamp, seconds,
+                    isTransitionFrame));
             };
 
             // Only the first IO0 report anchors Harp time. Merge serializes the camera and Harp callbacks.
