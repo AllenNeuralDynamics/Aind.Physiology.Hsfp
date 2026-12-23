@@ -33,7 +33,7 @@
             </Expression>
             <Expression xsi:type="gui:ButtonBuilder">
               <gui:Name>Start</gui:Name>
-              <gui:Enabled>true</gui:Enabled>
+              <gui:Enabled>false</gui:Enabled>
               <gui:Visible>true</gui:Visible>
               <gui:Text>Start</gui:Text>
             </Expression>
@@ -130,16 +130,7 @@
               <gui:ColumnCount>1</gui:ColumnCount>
               <gui:RowCount>2</gui:RowCount>
               <gui:ColumnStyles/>
-              <gui:RowStyles>
-                <gui:RowStyle>
-                  <gui:SizeType>Percent</gui:SizeType>
-                  <gui:Height>0.7</gui:Height>
-                </gui:RowStyle>
-                <gui:RowStyle>
-                  <gui:SizeType>Percent</gui:SizeType>
-                  <gui:Height>0.3</gui:Height>
-                </gui:RowStyle>
-              </gui:RowStyles>
+              <gui:RowStyles/>
               <gui:CellSpans/>
             </Expression>
             <Expression xsi:type="WorkflowOutput"/>

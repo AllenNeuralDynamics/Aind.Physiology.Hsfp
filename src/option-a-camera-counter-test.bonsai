@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WorkflowBuilder Version="2.9.0"
+                 xmlns="https://bonsai-rx.org/2018/workflow"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xmlns:camera="clr-namespace:AllenNeuralDynamics.HamamatsuCamera;assembly=AllenNeuralDynamics.HamamatsuCamera"
+                 xmlns:frames="clr-namespace:AllenNeuralDynamics.HamamatsuCamera.Nodes;assembly=AllenNeuralDynamics.HamamatsuCamera"
+                 xmlns:io="clr-namespace:Bonsai.IO;assembly=Bonsai.System">
+  <Workflow>
+    <Nodes>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="camera:C13440">
+          <camera:Regions />
+          <camera:CropMode>Manual</camera:CropMode>
+          <camera:EnableBundling>false</camera:EnableBundling>
+          <camera:BundleSize>1</camera:BundleSize>
+          <camera:SettingsPath>C:\git\Aind.Physiology.Hsfp\local\HSFP-camlink-option-a-camera-config_V2.xml</camera:SettingsPath>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="frames:Frames" />
+      </Expression>
+      <Expression xsi:type="io:CsvWriter">
+        <io:FileName>C:\output_data\option-a-camera-counter-test.csv</io:FileName>
+        <io:Append>false</io:Append>
+        <io:Overwrite>false</io:Overwrite>
+        <io:Suffix>Timestamp</io:Suffix>
+        <io:IncludeHeader>true</io:IncludeHeader>
+        <io:Selector>FrameCounter,Timestamp</io:Selector>
+      </Expression>
+    </Nodes>
+    <Edges>
+      <Edge From="0" To="1" Label="Source1" />
+      <Edge From="1" To="2" Label="Source1" />
+    </Edges>
+  </Workflow>
+</WorkflowBuilder>

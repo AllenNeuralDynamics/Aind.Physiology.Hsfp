@@ -47,7 +47,8 @@ def test_option_a_routes_from_raw_camera_into_bundles_without_camera_bundling():
     assert not any(_kind(node) in {"Mod", "Processing"} for node in _nodes(camera))
     _connected(camera, "Frames", "HsfpOptionARoute")
     _connected(camera, "HsfpOptionARoute", "GroupBy")
-    assert camera.findtext(".//{clr-namespace:AllenNeuralDynamics.HamamatsuCamera;assembly=AllenNeuralDynamics.HamamatsuCamera}EnableBundling") == "false"
+    camera_element = _nodes(camera)[_index(camera, "HsfpCamera")].find("b:Combinator", NS)
+    assert [element.text for element in camera_element.findall("{*}EnableBundling")] == ["false"]
 
 
 def test_verified_drain_and_abort_share_same_close_path():
@@ -88,3 +89,20 @@ def test_standalone_logging_writes_once_and_preview_is_throttled():
     gui = "{clr-namespace:Bonsai.Gui;assembly=Bonsai.Gui}"
     abort = controls.find(f".//{gui}Text[.='Abort']/..")
     assert abort.findtext(f"{gui}Name") == "Abort"
+
+
+def test_control_panels_use_default_layout_styles_and_start_disabled():
+    controls = _workflow("Extensions/OptionAControls.bonsai")
+    gui = "{clr-namespace:Bonsai.Gui;assembly=Bonsai.Gui}"
+    # WinForms layout styles can only belong to one visualizer window at a time.
+    assert not controls.findall(f".//{gui}RowStyle")
+    assert not controls.findall(f".//{gui}ColumnStyle")
+    start = controls.find(f".//{gui}Text[.='Start']/..")
+    assert start.findtext(f"{gui}Enabled") == "false"
+    graph = controls.find("b:Nodes/b:Expression/b:Workflow", NS)
+    start_index = _nodes(graph).index(start)
+    ready_index = next(i for i, node in enumerate(_nodes(graph))
+                       if node.findtext("b:Name", namespaces=NS) == "IsTeensyReady")
+    mapper_index = ready_index + 1
+    assert _nodes(graph)[mapper_index].find("b:PropertyMappings/b:Property", NS).get("Name") == "Enabled"
+    assert _links(graph, ready_index, mapper_index) and _links(graph, mapper_index, start_index)
