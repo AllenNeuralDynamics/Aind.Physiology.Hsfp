@@ -63,7 +63,7 @@ public class TiffWriter
             });
     }
 
-    private class TiffStackWriter : IDisposable
+    internal class TiffStackWriter : IDisposable
     {
         private Tiff tiffStack;
         private int currentFrameIdx;
@@ -147,7 +147,7 @@ public class TiffWriter
             }
         }
 
-        public void WriteFrame(IplImage image)
+        public void WriteFrame(IplImage image, bool checkWrites = false)
         {
             if (chunkSize.HasValue && currentFrameIdx >= chunkSize.Value)
             {
@@ -215,7 +215,8 @@ public class TiffWriter
                     stripBuffer = new byte[totalBytes];
                 }
                 Marshal.Copy(imageData, stripBuffer, 0, totalBytes);
-                tiffStack.WriteEncodedStrip(0, stripBuffer, totalBytes);
+                if (tiffStack.WriteEncodedStrip(0, stripBuffer, totalBytes) < 0 && checkWrites)
+                    throw new IOException("Could not write TIFF strip.");
             }
             else
             {
@@ -223,11 +224,12 @@ public class TiffWriter
                 {
                     var rowPtr = IntPtr.Add(imageData, row * widthStep);
                     Marshal.Copy(rowPtr, rowBuffer, 0, rowBytes);
-                    tiffStack.WriteScanline(rowBuffer, row);
+                    if (!tiffStack.WriteScanline(rowBuffer, row) && checkWrites)
+                        throw new IOException("Could not write TIFF scanline.");
                 }
             }
 
-            tiffStack.WriteDirectory();
+            if (!tiffStack.WriteDirectory() && checkWrites) throw new IOException("Could not write TIFF directory.");
             currentFrameIdx++;
         }
 
