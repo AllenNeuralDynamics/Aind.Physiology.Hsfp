@@ -45,6 +45,20 @@ public class HsfpLaser
     [Description("The nominal wavelength the laser reports (nm).")]
     public double Wavelength { get; private set; }
 
+    // Each pair is addressed to this laser on its controller. Bonsai issues
+    // one request at a time and checks the matching reply before advancing.
+    public HsfpLaserCommand[] DisableAndReadEmission { get { return EmissionRequests(false); } }
+    public HsfpLaserCommand[] EnableAndReadEmission { get { return EmissionRequests(true); } }
+
+    HsfpLaserCommand[] EmissionRequests(bool enabled)
+    {
+        return new[]
+        {
+            new HsfpLaserCommand(Channel, new SetEmission { Enabled = enabled }.CreateCommand(LaserChannel)),
+            new HsfpLaserCommand(Channel, new GetState().CreateCommand(LaserChannel)) { ExpectedEmission = enabled }
+        };
+    }
+
     public override string ToString()
     {
         return string.Format("Ch {0}: {1} S/N {2} on {3} channel {4} ({5:F0} nm)", Channel, Model, SerialNumber, PortName, LaserChannel, Wavelength);
@@ -68,6 +82,8 @@ public class HsfpLaserCommand
 
     [Description("The cuTTLefish channel of the light source.")]
     public int Channel { get; private set; }
+
+    public bool? ExpectedEmission { get; internal set; }
 
     public ObisCommand Command { get; private set; }
 
@@ -97,6 +113,11 @@ public class HsfpLaserReply
 
     [Description("The cuTTLefish channel of the light source.")]
     public int Channel { get; private set; }
+
+    public bool? Emission
+    {
+        get { return Reply.Value is LaserState ? ((LaserState)Reply.Value).Emission : (bool?)null; }
+    }
 
     public ObisReply Reply { get; private set; }
 
