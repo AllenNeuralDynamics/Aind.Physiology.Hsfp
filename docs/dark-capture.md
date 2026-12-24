@@ -7,23 +7,27 @@ Both paths append Fib and use the same reserved suffix. FIP can sample the
 clock when logging subscribes. Here the dark files need their destination
 earlier, and sampling again would split the epoch.
 
-The isolated writer experiment at 718a432 bounds the input with Take(200).
-Its edges also need correction (node 9 is Unit, 10 is Merge and 11 is
-WorkflowOutput). Even with corrected edges, merged notifications do not
-acknowledge closure. TiffWriter.Process forwards each image via Do inside
-Observable.Using. Completion can reach a downstream observer before disposal.
-There is no paired post-disposal success event in that graph.
+Like FIP's WaitBackgroundFrames and ArmFluorescenceLogging, the transitions are
+visible in Bonsai. DisableAndVerifyLasers takes one snapshot of Lasers. For
+each controller address it sends SetEmission(false), waits for its reply,
+then issues GetState and requires emission=false. Concat serializes requests,
+including lasers on the same port. SendHsfpLaserRequest matches the channel
+and command object, so unrelated dashboard replies cannot release a phase.
+The on phase uses the same request workflow with emission=true. A rejected
+command or a mismatched readback fails the attempt. A phase with no successful
+completion within 30 seconds times out.
 
-Bonsai handles preview, naming, routing and ordinary experiment start.
-CaptureHsfpDarkFrames serializes commands on shared OBIS controllers,
-matches the actual command and channel, and checks every GetState. It owns
-both writers so one paired frame supplies one page and one indexed row.
-After 200 saved frames it requests trigger stop, flushes and disposes both
-writers, reopens each exclusively and checks the TIFF directory count.
-Only then can emission be restored. Verified on replies release ReadyToLog.
-OperationLogic retains the one-second logger lead and EndExperiment gate.
-The visualization simulator bypasses hardware preparation because it has
-no OBIS responder.
+WriteCameraOnlyFrames takes 200 frames from the combined paired HsfpFrames
+stream. WriteDarkFrames owns only the two files. It writes one TIFF page and
+one indexed CSV row from each frame, closes both files, opens them exclusively
+and checks the TIFF directory count before emitting one success. FIP counts
+arrivals while its background writers run separately. HSFP needs this extra
+signal because its existing TIFF sink forwards frames before resource disposal.
+
+StopDarkTriggers handles either writer success or failure. Only success proceeds
+to RestoreAndVerifyLasers and ReadyToLog. EndExperiment cancels the sequence
+and OperationLogic requests trigger stop. The settling intervals accommodate
+hardware transitions. File closure is checked directly.
 
 ## Windows acceptance run
 
@@ -60,6 +64,10 @@ no OBIS responder.
    a laser reply on a test source and require a timeout with no ReadyToLog
    (30 seconds for capture and per emission transition). A failed restore
    may leave mixed laser states. Verify each independently after teardown.
-   A file error or existing epoch must fail without overwriting prior data.
+   Inject an unrelated dashboard reply before the expected reply, then test
+   a wrong emission readback and a failed write. Confirm the unrelated reply
+   cannot advance the phase, each failure suppresses ReadyToLog, and a capture
+   failure issues StopAcquisition. Repeat with the epoch directory already
+   present and verify its files remain intact.
 
 Attach the trace, file checks and interruption outcome to the review.
