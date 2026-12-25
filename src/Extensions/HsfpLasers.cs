@@ -116,7 +116,14 @@ public class HsfpLaserReply
 
     public bool? Emission
     {
-        get { return Reply.Value is LaserState ? ((LaserState)Reply.Value).Emission : (bool?)null; }
+        get
+        {
+            if (Reply == null || !Reply.IsSuccess || !(Reply.Value is LaserState)) return null;
+            // The Bonsai script compiler cannot bind the OBIS init-only property (CS1545).
+            var state = JObject.FromObject(Reply.Value);
+            var emission = state.GetValue("Emission", StringComparison.OrdinalIgnoreCase);
+            return emission != null && emission.Type == JTokenType.Boolean ? emission.Value<bool>() : (bool?)null;
+        }
     }
 
     public ObisReply Reply { get; private set; }
