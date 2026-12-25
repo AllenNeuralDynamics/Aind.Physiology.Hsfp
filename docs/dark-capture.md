@@ -29,6 +29,19 @@ to RestoreAndVerifyLasers and ReadyToLog. EndExperiment cancels the sequence
 and OperationLogic requests trigger stop. The settling intervals accommodate
 hardware transitions. File closure is checked directly.
 
+## Local writer test
+
+A synthetic 200-frame block fed the HSFP TIFF writer and Bonsai 2.9.0
+`CsvWriter`. The control produced 200 pages and 200 data rows. In a second
+run, the test held the CSV worker while it serialized row 200. Both writer
+observables reported completion while the CSV file was still locked. Injecting
+a serialization error on that final row left **200 TIFF pages and 199 CSV data
+rows** after closure. The subscriber received no error.
+
+`CsvWriter` queues writes and closure on its worker. The paired writer in PR 2
+writes each row synchronously so a write or close error prevents laser restoration
+and experiment start. The Windows checks below verify this ordering on the rig.
+
 ## Windows acceptance run
 
 1. Record the commit, rig/task/session inputs and output disk. Use a fresh
