@@ -263,7 +263,7 @@
                     </Workflow>
                   </Expression>
                   <Expression xsi:type="SubscribeSubject">
-                    <Name>FrameStreams</Name>
+                    <Name>RecordedHsfpFrames</Name>
                   </Expression>
                   <Expression xsi:type="IncludeWorkflow" Path="Extensions\LogHsfpFrameStream.bonsai" />
                   <Expression xsi:type="GroupWorkflow">
@@ -533,7 +533,7 @@
                     <Workflow>
                       <Nodes>
                         <Expression xsi:type="SubscribeSubject">
-                          <Name>HsfpFrames</Name>
+                          <Name>RecordedHsfpFrames</Name>
                         </Expression>
                         <Expression xsi:type="SubscribeSubject">
                           <Name>LoggingRootPath</Name>
@@ -583,6 +583,29 @@
                       </Edges>
                     </Workflow>
                   </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>HsfpFrames</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>CuttlefishEvents</Name>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>RigSchema</Name>
+                  </Expression>
+                  <Expression xsi:type="PropertyMapping">
+                    <PropertyMappings>
+                      <Property Name="Rig" />
+                    </PropertyMappings>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="p6:SkipHsfpPreRoll" />
+                  </Expression>
+                  <Expression xsi:type="rx:PublishSubject">
+                    <Name>RecordedHsfpFrames</Name>
+                  </Expression>
+                  <Expression xsi:type="rx:GroupBy">
+                    <rx:KeySelector>Channel</rx:KeySelector>
+                  </Expression>
                 </Nodes>
                 <Edges>
                   <Edge From="0" To="3" Label="Source1" />
@@ -591,7 +614,13 @@
                   <Edge From="3" To="4" Label="Source1" />
                   <Edge From="4" To="5" Label="Source1" />
                   <Edge From="5" To="6" Label="Source1" />
-                  <Edge From="9" To="10" Label="Source1" />
+                  <Edge From="9" To="21" Label="Source1" />
+                  <Edge From="21" To="10" Label="Source1" />
+                  <Edge From="15" To="19" Label="Source1" />
+                  <Edge From="16" To="19" Label="Source2" />
+                  <Edge From="17" To="18" Label="Source1" />
+                  <Edge From="18" To="19" Label="Source3" />
+                  <Edge From="19" To="20" Label="Source1" />
                 </Edges>
               </Workflow>
             </Expression>
