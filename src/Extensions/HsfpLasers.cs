@@ -80,6 +80,21 @@ public class HsfpLaserCommand
     }
 }
 
+[Combinator]
+[WorkflowElementCategory(ElementCategory.Combinator)]
+[Description("Routes the acquisition panel's all-lasers on/off requests to every found laser.")]
+public class HsfpAllLasersCommands
+{
+    public IObservable<HsfpLaserCommand> Process(IObservable<HsfpLauncherCommand> commands, IObservable<HsfpLaser[]> lasers)
+    {
+        return lasers.Select(found => commands
+            .Where(command => command.Kind == HsfpLauncherCommandKind.LasersOn || command.Kind == HsfpLauncherCommandKind.LasersOff)
+            .SelectMany(command => found.Select(laser => new HsfpLaserCommand(laser.Channel,
+                new SetEmission { Enabled = command.Kind == HsfpLauncherCommandKind.LasersOn }.CreateCommand(laser.LaserChannel)))))
+            .Switch();
+    }
+}
+
 /// <summary>A reply of the laser of one light source.</summary>
 public class HsfpLaserReply
 {
