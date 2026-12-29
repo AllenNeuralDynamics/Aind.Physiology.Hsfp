@@ -386,22 +386,19 @@
         </Combinator>
       </Expression>
       <Expression xsi:type="SubscribeSubject">
-        <Name>StartExperimentRequest</Name>
+        <Name>StartLogging</Name>
       </Expression>
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="rx:Take">
           <rx:Count>1</rx:Count>
         </Combinator>
       </Expression>
-      <Expression xsi:type="MulticastSubject">
-        <Name>StopAcquisition</Name>
-      </Expression>
       <Expression xsi:type="Combinator">
         <Combinator xsi:type="rx:Delay">
           <rx:DueTime>PT0.5S</rx:DueTime>
         </Combinator>
       </Expression>
-      <Expression xsi:type="rx:PublishSubject"><Name>ReadyToLog</Name></Expression>
+      <Expression xsi:type="rx:PublishSubject"><Name>ArmExperimentLogging</Name></Expression>
       <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
     </Nodes>
     <Edges>
@@ -412,7 +409,6 @@
       <Edge From="10" To="11" Label="Source1" />
       <Edge From="11" To="12" Label="Source1" />
       <Edge From="12" To="13" Label="Source1" />
-      <Edge From="13" To="14" Label="Source1" />
     </Edges>
   </Workflow>
 </WorkflowBuilder>

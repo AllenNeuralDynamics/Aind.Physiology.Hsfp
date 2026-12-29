@@ -1,11 +1,10 @@
 # Camera-only dark capture
 
-Start Experiment stops preview. After the existing 500 ms settling interval,
-DarkCapture.bonsai takes one local FIP timestamp (`yyyy-MM-ddTHHmmss`).
-LoggingRootPath still comes from the rig data directory and session name.
-Both paths append Fib and use the same reserved suffix. FIP can sample the
-clock when logging subscribes. Here the dark files need their destination
-earlier, and sampling again would split the epoch.
+Start Experiment stops preview and sends `StartLogging`. As in FIP, this
+subscribes `Logging.bonsai` before background capture. Logging takes the
+session root once, appends the Fib modality and samples one local timestamp
+(`yyyy-MM-ddTHHmmss`). Its scoped `RecordingEpochPath` supplies both the
+dark writer and the ordinary writers with the same epoch directory.
 
 Like FIP's WaitBackgroundFrames and ArmFluorescenceLogging, the transitions are
 visible in Bonsai. DisableAndVerifyLasers takes one snapshot of Lasers. For
@@ -25,9 +24,29 @@ arrivals while its background writers run separately. HSFP needs this extra
 signal because its existing TIFF sink forwards frames before resource disposal.
 
 StopDarkTriggers handles either writer success or failure. Only success proceeds
-to RestoreAndVerifyLasers and ReadyToLog. EndExperiment cancels the sequence
-and OperationLogic requests trigger stop. The settling intervals accommodate
-hardware transitions. File closure is checked directly.
+to RestoreAndVerifyLasers. Its successful final readback emits
+`ArmExperimentLogging`, which subscribes the deferred `OrdinaryLogging` group and
+enables the delayed restart of experimental triggers. The ordinary loggers
+(including session events, frame metadata, and per-channel TIFFs) all sit
+behind that gate. EndExperiment cancels preparation and requests trigger stop.
+
+## Rig checks for the logging refactor
+
+A local Bonsai 2.9 subscription probe used simulated hardware and file sinks.
+The normal case reserved one epoch and opened ordinary logging once after
+200 frames and restoration. Cancellation, missing-frame timeout, writer
+error and restore failure each left the ordinary sink unopened.
+
+The Windows results below are from the earlier wiring. Recheck the new PR
+head with production `src/main.bonsai` on a fresh bench epoch. Trace
+`StartLogging` before the dark block, then the 200th saved frame, writer
+success, dark trigger stop, verified emission on, `ArmExperimentLogging`
+and experimental triggers. Check that both sets of files use one epoch and
+that ordinary metadata starts on channel 1. Cancel once mid-block and check
+that only partial dark files remain. For a writer error or failed restore,
+require no `ArmExperimentLogging`, no ordinary files and no experiment start.
+The archived diagnostic revisions exercise their pinned graphs. A trace of
+the new wiring must use the current logging graph and the new arm signal.
 
 ## Local writer test
 
@@ -77,7 +96,7 @@ silence were unobserved. Reaching ordinary logging exercised the paired
 writer's exclusive reopen and TIFF directory-count checks. Independent
 Windows file-handle tracing was skipped.
 
-## Final rig acceptance
+## Rig acceptance at d3e4a13
 
 The uninstrumented production entry point `src/main.bonsai` passed at
 `d3e4a13625690d1acdfc7e5a1c6205a8b28f8b4c`. Epoch
