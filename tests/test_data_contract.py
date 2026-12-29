@@ -8,6 +8,15 @@ def test_dataset_reads_epoch(session_root):
     assert isinstance(contract["rig_input"].read(), AindPhysioHsfpRig)
     assert contract["task_input"].read().task_parameters.measurements[0].fiber_number == 0
     metadata = contract["frame_metadata"].read()
+    assert metadata.columns.tolist() == [
+        "FrameCounter",
+        "FrameIndex",
+        "Timestamp",
+        "Seconds",
+        "Channel",
+        "ChannelFrameCounter",
+    ]
+    assert metadata["FrameCounter"].tolist() == list(range(500, 550))
     assert metadata["FrameIndex"].tolist() == list(range(50))
     assert sorted(metadata["Channel"].unique()) == [1, 2, 3, 4, 5]
     start = contract["SoftwareEvents"]["StartSessionTime"].read()
