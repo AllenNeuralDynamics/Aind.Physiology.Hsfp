@@ -23,6 +23,15 @@ def test_dataset_reads_epoch(session_root, recorded_version):
     assert contract.metadata.task.data.task_parameters.measurements[0].fiber_number == 0
     assert [stream.name for stream in contract.channels] == [f"channel_{n}" for n in range(1, 6)]
     metadata = contract.frame_metadata.data
+    assert metadata.columns.tolist() == [
+        "FrameCounter",
+        "FrameIndex",
+        "Timestamp",
+        "Seconds",
+        "Channel",
+        "ChannelFrameCounter",
+    ]
+    assert metadata["FrameCounter"].tolist() == list(range(500, 550))
     assert metadata["FrameIndex"].tolist() == list(range(50))
     assert sorted(metadata["Channel"].unique()) == [1, 2, 3, 4, 5]
     start = contract.software_events.start_session_time.data
