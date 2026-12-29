@@ -70,7 +70,7 @@ def archive(folder):
         retain(LOCAL / name, folder / "rig-inputs-at-archive" / name)
 
 
-def run(folder, phase):
+def run(folder, phase, *, final_cases=False):
     exe = ROOT / ".bonsai/Bonsai.exe"
     require(exe.is_file(), f"Missing Windows Bonsai executable: {exe}")
     rig = json.loads((LOCAL / INPUTS[0]).read_text(encoding="utf-8-sig"))
@@ -85,16 +85,23 @@ def run(folder, phase):
     rig_copy.write_text(json.dumps(rig, indent=2), encoding="utf-8")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     (folder / "revision.txt").write_text(revision + "\n")
-    (folder / "phase.txt").write_text(phase)
-    (folder / "fault.tsv").write_text("Ticks\tPhase\tSignal\n")
+    if final_cases:
+        workflow = "main.pr2-final-cases.bonsai"
+        settings = {"HSFP_FINAL_RUN": str(folder), "HSFP_FINAL_CASE": phase}
+        (folder / "case.txt").write_text(phase)
+        (folder / "events.tsv").write_text("Ticks\tStage\tSignal\n")
+    else:
+        workflow = "main.pr2-missing-reply.bonsai"
+        settings = {"HSFP_MISSING_REPLY_RUN": str(folder), "HSFP_MISSING_REPLY_PHASE": phase}
+        (folder / "phase.txt").write_text(phase)
+        (folder / "fault.tsv").write_text("Ticks\tPhase\tSignal\n")
     prior = {p.name for p in TRACE.glob("*") if p.is_dir()}
     print(f"{phase} test, output {folder}", flush=True)
     try:
-        subprocess.run([str(exe), str(ROOT / "src/main.pr2-missing-reply.bonsai"),
+        subprocess.run([str(exe), str(ROOT / "src" / workflow),
                         "-p", f"RigPath={rig_copy}", "-p", "TaskPath=../local/" + INPUTS[1],
                         "-p", "SessionPath=../local/" + INPUTS[2]], cwd=ROOT,
-                       env=dict(os.environ, HSFP_MISSING_REPLY_PHASE=phase,
-                                HSFP_MISSING_REPLY_RUN=str(folder)), check=True)
+                       env=dict(os.environ, **settings), check=True)
     finally:
         new = [p for p in TRACE.glob("*") if p.is_dir() and p.name not in prior]
         require(len(new) == 1, f"Expected one new trace in {TRACE}, found {new}")
