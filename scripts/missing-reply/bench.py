@@ -150,9 +150,19 @@ def verify(folder):
     else:
         from PIL import Image
         dark_start = single(starts, "dark acquisition start")
-        require(tick("PhaseVerified", "disable") <= dark_start < begin and any(
-            r["Signal"] == "StopAcquisition" and dark_start < int(r["HostUtcTicks"]) <= begin
-            for r in markers), "Missing verified disable or dark stop before restore")
+        verified = tick("PhaseVerified", "disable")
+        require(tick("PhaseSubscribed", "disable") <= verified < begin,
+                "Disable phase did not verify before restore subscription in fault.tsv")
+        # The same graph transition is stamped by DateTime.UtcNow in fault.tsv
+        # and Rx Timestamp in markers.csv. Compare these receipts to 1 ms.
+        skew_ms = (verified - dark_start) * 1000 / TICKS
+        require(skew_ms <= 1, f"Disable verification observed {skew_ms:.4f} ms after dark start")
+        dark_stop = single([int(r["HostUtcTicks"]) for r in markers
+                            if r["Signal"] == "StopAcquisition" and
+                            dark_start < int(r["HostUtcTicks"]) <= begin],
+                           "dark stop between dark start and restore")
+        print(f"Disable verification minus dark start: {skew_ms:.4f} ms; "
+              f"restore began {(begin - dark_stop) * 1000 / TICKS:.3f} ms after dark stop.")
         metadata = single(list(data.rglob("dark_frames/dark_frame_metadata.csv")), "dark CSV")
         stack = metadata.with_name("dark_frame.tiff")
         require(files == {metadata, stack}, "Unexpected ordinary output")
