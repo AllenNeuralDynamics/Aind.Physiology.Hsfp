@@ -77,44 +77,41 @@ silence were unobserved. Reaching ordinary logging exercised the paired
 writer's exclusive reopen and TIFF directory-count checks. Independent
 Windows file-handle tracing was skipped.
 
-## Remaining acceptance checks
+## Final rig acceptance
 
-1. Visualization smoke result at `cc0e78e`: simulated preview and Start
-   experiment worked. Stop experiment changed the operation panel to paused
-   and left the window at “Stopping…”. End this simulation with Stop in the
-   Bonsai editor. The simulator has no top-level completion path from
-   StopLogging, a limitation also present on the PR base. Production
-   `main.bonsai` has that path. The simulator's 150 Hz software source
-   displayed 142.9 Hz with zero reported drops. Use the normal-run IO0 trace
-   for physical camera timing.
-2. Use the existing normal epoch. Inspect the dark stack at a common display
-   range across pages, including the first, last and brightest pages. Check
-   for bright bands, flashes and channel-dependent structure. The trace
-   contains frame metadata only. For ordinary frames, decode the channel
-   TIFFs and compare page totals with CSV rows per channel. Inspect the
-   first cycle and software event records against the traced experiment start.
-   Record any discrepancy separately from the verified dark alignment.
-3. In a disposable test workflow, exercise the production DarkCapture and
-   SendHsfpLaserRequest graphs with controlled inputs. Use a fresh output
-   root per case. First run a successful control through the same fixture.
-   Log requests, replies, stop, ReadyToLog, StartLogging, StartExperiment
-   and the first error with timestamps. Keep the Windows console output when
-   an error terminates the workflow.
+The uninstrumented production entry point `src/main.bonsai` passed at
+`d3e4a13625690d1acdfc7e5a1c6205a8b28f8b4c`. Epoch
+`hsfp_2026-12-29T124356` had 200 decoded dark TIFF pages and 200 CSV rows
+indexed 0–199, 40 per channel. Ordinary recording produced 1,361 rows.
+Its first row was counter 3036 on channel 1 with channel frame counter 0.
+The receipt is `production-main-20261229-124307/verification.txt` under
+`C:\output_data\refactor\pr2-rig-evidence\2026-12-29` on the rig.
 
-   | Injected condition | Expected evidence |
-   | --- | --- |
-   | Hold the frame source open without delivering 200 frames | Capture times out after 30 s, requests trigger stop, and leaves no ordinary recording. |
-   | Withhold a matching reply during disable, then separately during restore | The corresponding emission phase times out after 30 s and ordinary logging never starts. |
-   | Supply a dashboard reply for a different command object on the same channel, then the correct reply | Only the correct reply releases that request. |
-   | Supply a matching GetState with emission on during disable or off during restore | Each mismatch fails its phase and suppresses ReadyToLog. Record which restore commands completed before failure. |
-   | Fail a write after the writer opens a fresh disposable epoch | Record the write error, trigger stop, closed partial files and absence of ordinary logging. |
-   | Direct the writer to an existing disposable epoch containing a sentinel file | Record the collision error, trigger stop, no ordinary logging and unchanged sentinel hash and directory contents. |
+In the traced normal epoch, Carrie inspected the dark slices and saw no
+visual anomalies. Frame means ranged from 103.31 to 103.50 ADU and the
+maximum pixel was 219 ADU. Ordinary channel TIFFs decoded to 449, 449, 448,
+448 and 448 pages respectively, matching each channel's CSV count. The
+Harp session-start event fell between the last transition edge and the
+first science frame. In the visualization simulator, preview and start
+worked. Stop paused acquisition and left the UI at “Stopping…”, requiring
+Stop in the editor. The simulator also lacks the production completion
+path on the PR base.
 
-   For each failure verify that ReadyToLog, StartLogging and StartExperiment
-   are absent. After a capture failure verify both files, when created, can
-   be opened exclusively after the handler releases them. Use synthetic laser
-   replies for these tests. The visualization smoke workflow alone does
-   not implement the request/reply fixture.
-4. Attach the run IDs, file checks, failure traces and review disposition to
-   the PR. Keep trace instrumentation and disposable test inputs on the bench
-   side. Recheck the diff and CI against the selected base before merge.
+### Failure injection on the Windows rig
+
+| Case | Verified result | Evidence folder or run ID |
+| --- | --- | --- |
+| Missing frames | Timeout at 30.005 s with 12 readable pages/rows. Board PWM disabled, zero subsequent IO0 edges during 5.056 s of continued board observation. Ordinary logging stayed off. | `missing-frame/20261229-120011`, trace `20261229-200029-0776320Z` |
+| Missing disable reply | Timeout at 30.017 s. No dark acquisition, ordinary logging or output. | `missing-reply-disable-120723` |
+| Missing restore reply | Timeout at 30.008 s after a complete 200-frame dark block. No ordinary logging. | `missing-reply-restore-120917` |
+| Unrelated reply on the same channel | Disable waited for the matching command reply. All five restoration readbacks preceded StartLogging, the last by 0.6528 ms. A 200-frame block and ordinary recording followed. A Harp parser warning was retained with the run. | `unrelated-reply-20261229-122441` |
+| Wrong disable readback | On-readback rejected. No dark acquisition or ordinary output. | `wrong-disable-20261229-122621` |
+| Wrong restore readback | Off-readback rejected after 200 readable pages/rows. Ordinary logging stayed off. | `wrong-restore-20261229-122753` |
+| CSV write failure at index 12 | Both partial files reopened exclusively. The TIFF had 13 pages and the CSV 12 rows. PWM disabled, IO0 went quiet and ordinary logging stayed off. | `writer-failure-20261229-122927` |
+| Existing epoch | Capture rejected the destination. The sentinel, dark files and directory tree were preserved. PWM disabled, IO0 went quiet and ordinary logging stayed off. | `epoch-collision-20261229-123047` |
+
+Diagnostic acquisition revisions were `a5b14c5` for missing frames,
+`aa7d8e0` for missing replies and `d517399` for the final five cases.
+Verifier revisions `8182192` and `e354e9b` rechecked the saved restore and
+unrelated-reply attempts respectively. All planned PR 2 rig checks are
+complete for the production code tested above.
