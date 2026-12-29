@@ -79,10 +79,14 @@ Windows file-handle tracing was skipped.
 
 ## Remaining acceptance checks
 
-1. Run `src/test_visualization.bonsai` with the same three JSON inputs and
-   pinned packages. Confirm simulated preview, Start experiment, recording
-   state and Stop experiment without binding or teardown errors. This
-   workflow uses simulated frames and a simplified start path.
+1. Visualization smoke result at `cc0e78e`: simulated preview and Start
+   experiment worked. Stop experiment changed the operation panel to paused
+   and left the window at “Stopping…”. End this simulation with Stop in the
+   Bonsai editor. The simulator has no top-level completion path from
+   StopLogging, a limitation also present on the PR base. Production
+   `main.bonsai` has that path. The simulator's 150 Hz software source
+   displayed 142.9 Hz with zero reported drops. Use the normal-run IO0 trace
+   for physical camera timing.
 2. Use the existing normal epoch. Inspect the dark stack at a common display
    range across pages, including the first, last and brightest pages. Check
    for bright bands, flashes and channel-dependent structure. The trace
