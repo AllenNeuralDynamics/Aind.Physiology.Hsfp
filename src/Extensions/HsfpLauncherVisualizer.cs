@@ -45,7 +45,7 @@ public class HsfpLauncherCommand
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Renders the acquisition panel: Start / Stop and all-lasers buttons, session details and a note box. Enables Start after the first camera frame and asks for confirmation if the cuTTLefish is not synchronized with the Harp clock. Emits a HsfpLauncherCommand per press or sent note (split with HsfpLauncherCommandOfKind). Source1 = Frame subject.")]
+[Description("Renders the acquisition panel: Start / Stop button, session details and a note box. Enables Start after the first camera frame and asks for confirmation if the cuTTLefish is not synchronized with the Harp clock. Emits a HsfpLauncherCommand per press or sent note (split with HsfpLauncherCommandOfKind). Source1 = Frame subject.")]
 public class HsfpLauncherVisualizer
 {
     const int MaxNoteLength = 4096;
@@ -61,11 +61,6 @@ public class HsfpLauncherVisualizer
     private volatile bool cameraReady;
     [Description("Whether the camera has delivered a frame and its settings can be read. Map it from CameraFrames.")]
     public bool CameraReady { get { return cameraReady; } set { cameraReady = value; } }
-
-    private volatile HsfpLaser[] lasers;
-    [XmlIgnore]
-    [Description("The lasers found for the rig. Map it from Lasers.")]
-    public HsfpLaser[] Lasers { get { return lasers; } set { lasers = value; } }
 
     [XmlIgnore]
     [Description("The session. Set via PropertyMapping.")]
@@ -105,7 +100,6 @@ public class HsfpLauncherVisualizer
             var refocus = false;
             var started = false;
             var stopped = false;
-            var lasersOn = true;
 
             return frames.Subscribe(_ =>
             {
@@ -158,14 +152,6 @@ public class HsfpLauncherVisualizer
                     HsfpUi.PopButtonColor();
                     ImGui.EndDisabled();
                 }
-
-                ImGui.BeginDisabled(Lasers == null || Lasers.Length == 0);
-                if (ImGui.Button((lasersOn ? "Turn all lasers off" : "Turn all lasers on") + "##HsfpAllLasers", buttonSize))
-                {
-                    lasersOn = !lasersOn;
-                    observer.OnNext(new HsfpLauncherCommand(lasersOn ? HsfpLauncherCommandKind.LasersOn : HsfpLauncherCommandKind.LasersOff, null));
-                }
-                ImGui.EndDisabled();
 
                 if (ImGui.BeginTable("##HsfpSession", 2, ImGuiTableFlags.SizingStretchProp))
                 {

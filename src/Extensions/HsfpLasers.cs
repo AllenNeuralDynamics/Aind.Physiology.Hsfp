@@ -669,7 +669,8 @@ public class HsfpLasersVisualizer
         {
             var laser = tab.Laser;
             var emitting = tab.Controller.IsEmitting;
-            var label = string.Format("Ch {0} - {1:F0} nm{2}##HsfpLaser{0}", laser.Channel, laser.Wavelength, emitting == true ? "  ON" : string.Empty);
+            // Keep the tab ID stable when the visible ON suffix changes.
+            var label = string.Format("Ch {0} - {1:F0} nm{2}###HsfpLaser{0}", laser.Channel, laser.Wavelength, emitting == true ? "  ON" : string.Empty);
             ImGui.PushStyleColor(ImGuiCol.Text, HsfpUi.WavelengthColor(laser.Wavelength));
             var open = ImGui.BeginTabItem(label);
             ImGui.PopStyleColor();
