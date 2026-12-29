@@ -37,16 +37,24 @@ The normal case reserved one epoch and opened ordinary logging once after
 200 frames and restoration. Cancellation, missing-frame timeout, writer
 error and restore failure each left the ordinary sink unopened.
 
-The Windows results below are from the earlier wiring. Recheck the new PR
-head with production `src/main.bonsai` on a fresh bench epoch. Trace
-`StartLogging` before the dark block, then the 200th saved frame, writer
-success, dark trigger stop, verified emission on, `ArmExperimentLogging`
-and experimental triggers. Check that both sets of files use one epoch and
-that ordinary metadata starts on channel 1. Cancel once mid-block and check
-that only partial dark files remain. For a writer error or failed restore,
-require no `ArmExperimentLogging`, no ordinary files and no experiment start.
-The archived diagnostic revisions exercise their pinned graphs. A trace of
-the new wiring must use the current logging graph and the new arm signal.
+**Windows rig validation complete at `7b48d3c`, December 29, 2026.**
+The five passing attempts are under
+`C:\output_data\refactor\pr2-rig-evidence\2026-12-29` on the rig.
+
+| Check | Evidence folder | Result |
+| --- | --- | --- |
+| Production `src/main.bonsai` | `production-7b48d3c-20261229-131738-535396` | 200 decoded dark TIFF pages and 200 CSV rows, indices 0–199, 40 per channel, counters 2154–2353. Ordinary recording in the same epoch began at counter 2359 on channel 1, channel counter 0, and produced 1,490 rows. |
+| Normal trace | `normal-trace-7b48d3c-20261229-131924-695671` | Counters 954–1153 matched one contiguous traced block. All five lasers reported off before dark acquisition. The writer confirmed closure before restoration. All five on-readbacks preceded `ArmExperimentLogging`, the last by 0.5248 ms. Ordinary recording began at counter 1159 on channel 1 and produced 1,944 rows. |
+| Cancel during capture | `interrupted-7b48d3c-20261229-132028-708081` | 62 readable pages and 62 indexed rows, counters 1308–1369. Cancellation prevented restoration, arming and ordinary recording. |
+| CSV writer failure | `writer-failure-7b48d3c-20261229-132113-536167` | The injected error at index 12 left 13 TIFF pages and 12 CSV rows. Both files reopened exclusively. The board reported PWM off and IO0 stayed quiet during continued observation. Ordinary recording stayed off. |
+| Wrong restore readback | `restore-failure-7b48d3c-20261229-132202-352800` | The writer closed after 200 readable pages and 200 rows. The workflow rejected the injected channel 5 off-readback and blocked arming and ordinary recording. |
+
+The final normal-trace receipt is `verification-matched-phase.txt`. The earlier
+receipts in that folder record verifier failures on the same acquisition.
+The final check uses the command-matched workflow phase and compares laser
+readbacks with the arm marker on the same trace clock. Dashboard polling can
+produce overlapping `GetState` requests. Each other folder has a passing
+`verification.txt`. The Windows results in the sections below cover earlier revisions.
 
 ## Local writer test
 
