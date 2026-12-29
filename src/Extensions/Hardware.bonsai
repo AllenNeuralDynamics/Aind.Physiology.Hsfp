@@ -266,7 +266,7 @@
               <Name>CuttlefishCommands</Name>
             </Expression>
             <Expression xsi:type="SubscribeSubject">
-              <Name>StartLogging</Name>
+              <Name>ArmExperimentLogging</Name>
             </Expression>
             <Expression xsi:type="Combinator">
               <Combinator xsi:type="rx:Delay">
