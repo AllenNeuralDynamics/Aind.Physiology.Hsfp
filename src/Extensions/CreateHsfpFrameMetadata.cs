@@ -7,14 +7,18 @@ using Bonsai;
 /// <summary>One row of frame_metadata.csv: the timing and channel of one frame.</summary>
 public class HsfpFrameMetadata
 {
-    public HsfpFrameMetadata(long frameCounter, double timestamp, double seconds, int channel, long channelFrameCounter)
+    public HsfpFrameMetadata(long frameIndex, long frameCounter, double timestamp, double seconds, int channel, long channelFrameCounter)
     {
+        FrameIndex = frameIndex;
         FrameCounter = frameCounter;
         Timestamp = timestamp;
         Seconds = seconds;
         Channel = channel;
         ChannelFrameCounter = channelFrameCounter;
     }
+
+    /// <summary>Zero-based index of the frame among all channels in this logged epoch.</summary>
+    public long FrameIndex { get; private set; }
 
     /// <summary>Frame counter of the camera.</summary>
     public long FrameCounter { get; private set; }
@@ -37,20 +41,21 @@ public class HsfpFrameMetadata
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Transform)]
-[Description("Creates the frame_metadata.csv row of each frame, numbering the frames of each channel from 0 (ChannelFrameCounter), from the first frame of each subscription, i.e. of each logged epoch.")]
+[Description("Creates the frame_metadata.csv row of each frame, numbering all frames from 0 (FrameIndex) and each channel's frames from 0 (ChannelFrameCounter) within each logged epoch.")]
 public class CreateHsfpFrameMetadata
 {
     public IObservable<HsfpFrameMetadata> Process(IObservable<HsfpFrame> source)
     {
         return Observable.Defer(() =>
         {
+            long frameIndex = 0;
             var counters = new Dictionary<int, long>();
             return source.Select(frame =>
             {
                 long count;
                 counters.TryGetValue(frame.Channel, out count);
                 counters[frame.Channel] = count + 1;
-                return new HsfpFrameMetadata(frame.FrameCounter, frame.Timestamp, frame.Seconds, frame.Channel, count);
+                return new HsfpFrameMetadata(frameIndex++, frame.FrameCounter, frame.Timestamp, frame.Seconds, frame.Channel, count);
             });
         });
     }
