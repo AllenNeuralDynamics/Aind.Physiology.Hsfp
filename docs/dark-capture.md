@@ -42,45 +42,75 @@ rows** after closure. The subscriber received no error.
 writes each row synchronously so a write or close error prevents laser restoration
 and experiment start. The Windows checks below verify this ordering on the rig.
 
-## Windows acceptance run
+## Windows rig results, December 29, 2026
 
-1. Record the commit, rig/task/session inputs and output disk. Use a fresh
-   bench session. Load src/main.bonsai with the pinned packages and check
-   bindings. Confirm live preview frames before clicking Start Experiment.
-   Also smoke-test src/test_visualization.bonsai separately.
-2. Save a timestamped trace of StopAcquisition, StartAcquisition, LaserCommands,
-   LaserReplies, HsfpFrames, ReadyToLog, StartLogging and StartExperiment.
-   Use an independent cuTTLefish IO0 trace covering prelogging. Capture the
-   physical trigger stop and successful SetEmission(false) and GetState
-   emission=false on every configured channel before the dark run. Check
-   that emission stays off. Experiment laser logs alone cannot show this.
-3. Under one session/fib/hsfp_<timestamp>/dark_frames, decode every page of
-   dark_frame.tiff and read dark_frame_metadata.csv. Require 200 readable
-   pages total and 200 complete rows, DarkFrameIndex 0–199. Compare page
-   order and pixels to the paired stream, original FrameCounter and Timestamp,
-   increasing Harp Seconds and scheduled Channel to the trace. Check for
-   gaps, repeats, bright frames and phase shifts. For five equally interleaved
-   channels expect 40 each. Reconcile original IO0 edges independently,
-   accounting for the 250 ms arming interval and transition edges outside
-   the saved window. Matching files and consecutive counters cannot exclude
-   missed exposures.
-4. In Process Monitor filter to both dark paths. Verify final writes and
-   CloseFile, followed by successful exclusive opens and closes before any
-   emission-on command. Confirm dark triggers stopped, all on readbacks
-   precede StartLogging, then the experiment begins at the first scheduled
-   source. Check the ordinary CSV, channel TIFFs and events share the same
-   epoch and contain no preview or dark records. Stop and repeat in a new epoch.
-5. Cancel start midway through capture. Verify trigger stop, closed partial
-   files, no automatic restart or experiment logging, and check actual laser
-   states before reuse. Stop the workflow and confirm OBIS shutdown. Retain
-   the partial epoch. Restart into a fresh path. Also withhold frames or
-   a laser reply on a test source and require a timeout with no ReadyToLog
-   (30 seconds for capture and per emission transition). A failed restore
-   may leave mixed laser states. Verify each independently after teardown.
-   Inject an unrelated dashboard reply before the expected reply, then test
-   a wrong emission readback and a failed write. Confirm the unrelated reply
-   cannot advance the phase, each failure suppresses ReadyToLog, and a capture
-   failure issues StopAcquisition. Repeat with the epoch directory already
-   present and verify its files remain intact.
+Carrie ran production code `9ad88da` with the diagnostic workflow
+`src/main.pr2-trace.bonsai` at `cc0e78e`. Inputs were the rig worktree's
+`local/AindPhysioHsfpRig.json`, `local/AindPhysioHsfpTaskLogic.json` and
+`local/Session.json`. Epochs are under
+`C:\output_data\refactor\dark-capture-test_2025-01-03T120000Z\fib`.
+Trace directory names below are relative to `local/pr2-trace`.
 
-Attach the trace, file checks and interruption outcome to the review.
+| Run | Epoch | Trace directory | Result |
+| --- | --- | --- | --- |
+| Preview | Preview only | `20261229-192405-6087808Z` | 8,178 IO0 rising edges and 8,177 paired frames. Both diagnostic streams were live. |
+| Normal | `hsfp_2026-12-29T113107` | `20261229-193037-8202496Z` | 200 readable TIFF pages and 200 CSV rows indexed 0–199, 40 per scheduled channel. The saved metadata matched one contiguous block in the trace. |
+| Cancel during capture | `hsfp_2026-12-29T113904` | `20261229-193826-6783232Z` | 56 readable pages and 56 consecutive indexed rows, counters 5046–5101. Only the dark files were created. The trace contains StopAcquisition and EndExperiment with no ReadyToLog, StartLogging or StartExperiment. |
+| Recovery | `hsfp_2026-12-29T114257` | `20261229-194239-7448960Z` | Fresh 200-page TIFF and 200 indexed rows. Ordinary logging began at counter 1903 on channel 1, channel counter 0, and produced 1,498 rows. Both interrupted-file SHA-256 hashes were unchanged. |
+
+All five lasers acknowledged emission off and reported off before normal dark
+capture. Each reported off twice during capture and on after restoration before
+StartLogging. Counters 3840–4039 matched 200 consecutive IO0 edges after the
+configured 500 µs offset, with maximum absolute residual 20 µs. Camera
+timestamps and Harp times increased. Another 26 frames preceded the saved
+block and five followed it. Each had a corresponding IO0 edge. The final
+four edge reports arrived after the software stop marker and before the first
+restore command. Ordinary metadata began on channel 1 at counter 4045,
+then channels 2–5, with 2,242 rows. The console reported a Harp parse warning
+and unexpected register 37 events. No unmatched edge was found in the checked
+normal transition. Host timestamps are observer receipt times.
+
+At cancellation Carrie observed all five lasers off. Each controller reported
+off again 2.73–2.82 s after the stop marker. The final recorded IO0 edge arrived
+5.82 ms before that marker. Independent post-exit laser state and trigger
+silence were unobserved. Reaching ordinary logging exercised the paired
+writer's exclusive reopen and TIFF directory-count checks. Independent
+Windows file-handle tracing was skipped.
+
+## Remaining acceptance checks
+
+1. Run `src/test_visualization.bonsai` with the same three JSON inputs and
+   pinned packages. Confirm simulated preview, Start experiment, recording
+   state and Stop experiment without binding or teardown errors. This
+   workflow uses simulated frames and a simplified start path.
+2. Use the existing normal epoch. Inspect the dark stack at a common display
+   range across pages, including the first, last and brightest pages. Check
+   for bright bands, flashes and channel-dependent structure. The trace
+   contains frame metadata only. For ordinary frames, decode the channel
+   TIFFs and compare page totals with CSV rows per channel. Inspect the
+   first cycle and software event records against the traced experiment start.
+   Record any discrepancy separately from the verified dark alignment.
+3. In a disposable test workflow, exercise the production DarkCapture and
+   SendHsfpLaserRequest graphs with controlled inputs. Use a fresh output
+   root per case. First run a successful control through the same fixture.
+   Log requests, replies, stop, ReadyToLog, StartLogging, StartExperiment
+   and the first error with timestamps. Keep the Windows console output when
+   an error terminates the workflow.
+
+   | Injected condition | Expected evidence |
+   | --- | --- |
+   | Hold the frame source open without delivering 200 frames | Capture times out after 30 s, requests trigger stop, and leaves no ordinary recording. |
+   | Withhold a matching reply during disable, then separately during restore | The corresponding emission phase times out after 30 s and ordinary logging never starts. |
+   | Supply a dashboard reply for a different command object on the same channel, then the correct reply | Only the correct reply releases that request. |
+   | Supply a matching GetState with emission on during disable or off during restore | Each mismatch fails its phase and suppresses ReadyToLog. Record which restore commands completed before failure. |
+   | Fail a write after the writer opens a fresh disposable epoch | Record the write error, trigger stop, closed partial files and absence of ordinary logging. |
+   | Direct the writer to an existing disposable epoch containing a sentinel file | Record the collision error, trigger stop, no ordinary logging and unchanged sentinel hash and directory contents. |
+
+   For each failure verify that ReadyToLog, StartLogging and StartExperiment
+   are absent. After a capture failure verify both files, when created, can
+   be opened exclusively after the handler releases them. Use synthetic laser
+   replies for these tests. The visualization smoke workflow alone does
+   not implement the request/reply fixture.
+4. Attach the run IDs, file checks, failure traces and review disposition to
+   the PR. Keep trace instrumentation and disposable test inputs on the bench
+   side. Recheck the diff and CI against the selected base before merge.
