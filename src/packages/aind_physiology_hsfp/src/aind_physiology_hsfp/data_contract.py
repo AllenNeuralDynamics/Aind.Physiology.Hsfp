@@ -190,8 +190,8 @@ class HsfpDataset(Dataset):
         delimiter=",",
         description="One row per frame, for all channels: camera frame counter (FrameCounter), camera "
         "timestamp (Timestamp), Harp time of the light source trigger (Seconds), cuTTLefish channel of the "
-        "light source (Channel), and index of the frame among the frames of its channel, from 0 "
-        "(ChannelFrameCounter), i.e. its index in the channel's TIFF stack.",
+        "light source (Channel), zero-based index in the channel's TIFF stack (ChannelFrameCounter), "
+        "and zero-based index across all frames in this epoch (FrameIndex, present in newer recordings).",
     )
     camera_settings = Json(
         "camera_settings.json",
