@@ -416,7 +416,7 @@
       </Expression>
       <Expression xsi:type="GroupWorkflow">
         <Name>Lasers</Name>
-        <Description>Finds the OBIS laser of each light source by its serial number, then sends the commands of each light source to its laser, with one Device per laser port. Emission is turned off when the workflow stops.</Description>
+        <Description>Finds each OBIS laser by serial number, turns on emission, and routes its commands through one Device per port. Emission is turned off when the workflow stops.</Description>
         <Workflow>
           <Nodes>
             <Expression xsi:type="SubscribeSubject">
