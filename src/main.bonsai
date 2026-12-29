@@ -268,8 +268,8 @@
             <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p6:HsfpSpectrumRois">
               <rx:Name>SpectrumRois</rx:Name>
             </Expression>
-            <Expression xsi:type="rx:BehaviorSubject" TypeArguments="sys:String">
-              <rx:Name>SegmentSuffix</rx:Name>
+            <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p2:Unit">
+              <rx:Name>ArmExperimentLogging</rx:Name>
             </Expression>
           </Nodes>
           <Edges>
@@ -343,7 +343,6 @@
         </Combinator>
       </Expression>
       <Expression xsi:type="WorkflowOutput" />
-      <Expression xsi:type="IncludeWorkflow" Path="Extensions\DarkCapture.bonsai" />
       <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
     </Nodes>
     <Edges>
