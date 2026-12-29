@@ -1,6 +1,7 @@
 """Run one independent final-case rig attempt or recheck an existing attempt."""
 import argparse
 from datetime import datetime
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -87,9 +88,34 @@ def verify(folder):
         real_readback(first, False)
         require(release - first >= 0.9 * TICKS and release <= disable,
                 "Disable advanced before the delayed matching reply")
-        for name in ("ReadyToLog", "StartLogging", "StartExperiment", "EndExperiment"):
-            require(single(marker(name), name) >= event("restore", "Verified") - TICKS // 1000,
-                    f"{name} precedes restore verification")
+        logging = single(marker("StartLogging"), "StartLogging")
+        ready = single(marker("ReadyToLog"), "ReadyToLog")
+        experiment = single(marker("StartExperiment"), "StartExperiment")
+        end = single(marker("EndExperiment"), "EndExperiment")
+        verified = event("restore", "Verified")
+        require(dark_stop < logging <= experiment < end and dark_stop < ready <= experiment and
+                event("restore", "Subscribed") <= verified <= experiment,
+                "Incomplete restore or unexpected ordinary recording sequence")
+        # Use the board-controller trace to check what was reported before logging.
+        # The separate fixture observer also records Verified, on its own UTC clock.
+        commands = rows(trace / "LaserCommands.tsv", "\t")
+        rig = json.loads((folder / "rig.json").read_text(encoding="utf-8-sig"))
+        channels = [name.split("_")[1] for name, config in rig["channels"].items() if config]
+        require("5" in channels, "Missing injection channel in saved rig configuration")
+        last_on = 0
+        for channel in channels:
+            command = single([r for r in commands if r["Channel"] == channel and
+                              r["CommandText"] == "SetEmission(True)" and
+                              dark_stop < int(r["HostUtcTicks"]) < logging], f"channel {channel} restore command")
+            states = sorted((r for r in paired if r["Channel"] == channel and
+                             r["ControllerChannel"] == command["ControllerChannel"] and
+                             r["CommandText"] == "GetState" and
+                             int(command["HostUtcTicks"]) < int(r["HostUtcTicks"]) < logging),
+                            key=lambda r: int(r["HostUtcTicks"]))
+            require(states and all(r["Success"] == "True" and r["Emission"] == "True" for r in states),
+                    f"Missing or unsuccessful channel {channel} on-readback before StartLogging")
+            last_on = max(last_on, int(states[-1]["HostUtcTicks"]))
+        print(f"Last confirmed on-readback preceded StartLogging by {(logging-last_on)*1000/TICKS:.4f} ms.")
         science = rows(dark.parent / "frame_metadata.csv")
         require(science and int(science[0]["Channel"]) == 1, "Missing ordinary recording on channel 1")
         return "Unrelated reply rejected. Matching reply released disable; 200 dark frames and ordinary recording."
