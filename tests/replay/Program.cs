@@ -178,7 +178,17 @@ static class Program
         badClock.Camera(new Frame { Timestamp = 0 });
         badClock.Camera(new Frame { Timestamp = 0.050576 });
         try { badClock.Drain(); throw new Exception("accepted inconsistent clock markers"); }
-        catch (InvalidOperationException e) when (e.Message.Contains("ambiguous clock calibration")) { }
+        catch (InvalidOperationException e) when (e.Message.Contains("camera/IO0 intervals disagree"))
+        {
+            Require(e.Message.Contains("DCAM minus IO0 576.0 us (limit < 172.8 us)"), "missing calibration evidence");
+        }
+        var badSpacing = new HsfpFrameAlignment(Rig(576, 7));
+        badSpacing.Edge(10, 1);
+        badSpacing.Edge(10.1, 1);
+        badSpacing.Camera(new Frame { Timestamp = 0 });
+        badSpacing.Camera(new Frame { Timestamp = 0.1 });
+        try { badSpacing.Drain(); throw new Exception("accepted irregular IO0 marker spacing"); }
+        catch (InvalidOperationException e) when (e.Message.Contains("IO0 marker spacing outside startup window")) { }
         var boundary = new HsfpFrameAlignment(Rig(576, 7));
         boundary.Edge(10, 1);
         boundary.Edge(10.05, 1);

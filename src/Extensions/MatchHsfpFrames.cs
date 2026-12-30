@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Xml.Serialization;
@@ -52,6 +54,7 @@ internal sealed class HsfpFrameAlignment
     readonly Queue<double> triggers = new Queue<double>();
     readonly Queue<Tuple<double, int>> lasers = new Queue<Tuple<double, int>>();
     readonly List<Trigger> ready = new List<Trigger>();
+    readonly Stopwatch startup = Stopwatch.StartNew();
     readonly List<double> markers = new List<double>();
     double lastEdge = double.NegativeInfinity, lastTrigger = double.NaN;
     double lastCamera = double.NegativeInfinity, offset, lastAnchor;
@@ -86,6 +89,9 @@ internal sealed class HsfpFrameAlignment
     {
         if (finished || !(f.Timestamp > lastCamera) || double.IsInfinity(f.Timestamp))
             throw Error("late, duplicate or non-monotone camera timestamp " + f.Timestamp);
+        if (!calibrated && frames.Count < 2)
+            Console.WriteLine("HSFP preview/calibration input: camera counter {0}, DCAM {1:R} s, arrival +{2:F1} ms",
+                f.FrameCounter, f.Timestamp, startup.Elapsed.TotalMilliseconds);
         lastCamera = f.Timestamp;
         frames.Add(f);
     }
@@ -98,6 +104,8 @@ internal sealed class HsfpFrameAlignment
         {
             if (pins != 1) throw Error("missing isolated IO0 clock marker");
             markers.Add(seconds);
+            Console.WriteLine("HSFP clock marker {0}: IO0 {1:R} s, arrival +{2:F1} ms",
+                markers.Count, seconds, startup.Elapsed.TotalMilliseconds);
             return;
         }
         if ((pins & 1) != 0)
@@ -106,6 +114,8 @@ internal sealed class HsfpFrameAlignment
                 throw Error("missing or irregular IO0 edge");
             if (double.IsNaN(lastTrigger) && seconds - markers[1] < markerSpacing * 1.5)
                 throw Error("periodic train overlaps clock calibration");
+            if (double.IsNaN(lastTrigger))
+                Console.WriteLine("HSFP periodic IO0 start: {0:R} s, arrival +{1:F1} ms", seconds, startup.Elapsed.TotalMilliseconds);
             lastTrigger = seconds;
             triggers.Enqueue(seconds);
         }
@@ -147,8 +157,21 @@ internal sealed class HsfpFrameAlignment
         var interval = markers[1] - markers[0];
         var first = markers[0] - frames[0].Timestamp;
         var second = markers[1] - frames[1].Timestamp;
-        if (interval < markerSpacing * 0.5 || interval > markerSpacing * 1.8 || Math.Abs(first - second) >= Math.Min(0.001, period * 0.3))
-            throw Error("ambiguous clock calibration from the two isolated exposures");
+        var tolerance = Math.Min(0.001, period * 0.3);
+        bool spacingValid = interval >= markerSpacing * 0.5 && interval <= markerSpacing * 1.8;
+        if (!spacingValid || Math.Abs(first - second) >= tolerance)
+        {
+            string detail = string.Format(CultureInfo.InvariantCulture,
+                "ambiguous clock calibration: {0}. IO0 interval {1:F1} us (allowed {2:F1} to {3:F1}); " +
+                "DCAM interval {4:F1} us (counters {5}, {6}); DCAM minus IO0 {7:F1} us (limit < {8:F1} us). " +
+                "First periodic IO0 received: {9}",
+                spacingValid ? "camera/IO0 intervals disagree" : "IO0 marker spacing outside startup window",
+                interval * 1e6, markerSpacing * 0.5e6, markerSpacing * 1.8e6,
+                (frames[1].Timestamp - frames[0].Timestamp) * 1e6, frames[0].FrameCounter, frames[1].FrameCounter,
+                (first - second) * 1e6, tolerance * 1e6, double.IsNaN(lastTrigger) ? "no" : "yes");
+            Console.Error.WriteLine("HSFP " + detail);
+            throw Error(detail);
+        }
         offset = (first + second) / 2;
         lastAnchor = frames[1].Timestamp;
         frames.RemoveRange(0, 2);
