@@ -22,7 +22,7 @@ Issues = "https://github.com/AllenNeuralDynamics/Aind.Physiology.Hsfp/issues"
 Changelog = "https://github.com/AllenNeuralDynamics/Aind.Physiology.Hsfp/releases"
 
 [project.optional-dependencies]
-data = ["contraqctor >= 0.6", "tifffile"]
+data = ["contraqctor>=0.7.2,<0.8", "tifffile"]
 
 [project.scripts]
 hsfp = "aind_physiology_hsfp.cli:main"
