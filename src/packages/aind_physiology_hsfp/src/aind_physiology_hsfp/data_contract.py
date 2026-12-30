@@ -1,9 +1,11 @@
-"""Data contract of one HSFP acquisition epoch (``<session>/fib/hsfp_<datetime>``)."""
+"""Data contract of one HSFP acquisition epoch (``<session>/fib/hsfp_<datetime>``).
+
+``dataset(root, version=None)`` opens the contract selected by the epoch's task version.
+"""
 
 import dataclasses
 import functools
 import os
-from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -83,22 +85,17 @@ class TiffStack(Reader[TiffStackReader]):
 class HsfpTiffStacks(DynamicCollection[TiffStack]):
     """One required TIFF stack per cuTTLefish channel configured in the epoch's rig."""
 
-    channel_numbers: tuple[int, ...] | None = None
-
     def _read(self) -> list[TiffStack]:
-        channels = self.channel_numbers
-        if channels is None:
-            epoch = self.parent
-            if not isinstance(epoch, HsfpDataset):
-                raise ValueError("Rig-based channel selection requires a parent HSFP dataset.")
-            channels = tuple(epoch.metadata.rig.read().light_sources())
+        epoch = self.parent
+        if not isinstance(epoch, HsfpDataset):
+            raise TypeError("Rig-based channel selection requires a parent HSFP dataset.")
         return [
             TiffStack(
                 f"channel_{channel}",
                 name=f"channel_{channel}",
                 description=f"Raw frames acquired while cuTTLefish channel {channel} is on.",
             )
-            for channel in dict.fromkeys(channels)
+            for channel in epoch.metadata.rig.read().light_sources()
         ]
 
 
@@ -198,6 +195,7 @@ versions = ContractVersions(
     VersionRange(f"=={release_version(HsfpDataset.version)}", HsfpDataset),
     prerelease="warn",
 )
+dataset = versions.open
 
 
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
@@ -205,24 +203,6 @@ def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
     return list(dataset(root).metadata.rig.read().light_sources())
 
 
-def dataset(
-    root: str | os.PathLike[str], channels: Sequence[int] | None = None, *, version: str | None = None
-) -> HsfpDataset:
-    """Open the data contract of one HSFP acquisition epoch.
-
-    Args:
-        root: Path to the epoch directory (``<session>/fib/hsfp_<datetime>``).
-        channels: Acquired channels, i.e. the cuTTLefish channels with a light source. By default, they are read
-            from the epoch's rig input.
-        version: Contract version to open. By default, read the version from the epoch's task input.
-    """
-    epoch = versions.open(root, version=version)
-    epoch.name = "hsfp"
-    if channels is not None:
-        epoch.channels.channel_numbers = tuple(channels)
-    return epoch
-
-
 def render_dataset() -> str:
     """Render the epoch contract without reading files."""
-    return to_html(versions.latest(name="hsfp").describe(check_presence=False))
+    return to_html(versions.describe(versions.latest.version))

@@ -37,16 +37,17 @@ def test_dataset_selects_contract_by_task_version(session_root):
     assert isinstance(dataset(epoch, version=__semver__), HsfpDataset)
 
 
-def test_tiff_stack_reads_frames_across_chunks(tmp_path):
+def test_tiff_stack_reads_frames_across_chunks(session_root):
     import numpy as np
     import tifffile
 
-    (tmp_path / "channel_1").mkdir()
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    (epoch / "channel_1").mkdir()
     for chunk in range(2):
-        with tifffile.TiffWriter(tmp_path / "channel_1" / f"frame_{chunk:04d}.tiff", bigtiff=True) as writer:
+        with tifffile.TiffWriter(epoch / "channel_1" / f"frame_{chunk:04d}.tiff", bigtiff=True) as writer:
             for i in range(3):  # one page per frame, as written by the Bonsai TiffWriter
                 writer.write(np.full((4, 6), 10 * chunk + i, np.uint16), contiguous=False)
-    reader = dataset(tmp_path, channels=[1]).channels["channel_1"].read()
+    reader = dataset(epoch).channels["channel_1"].read()
     assert reader.number_of_frames == 6
     assert [int(frame[0, 0]) for frame in reader.get_frames([0, 2, 3, 5])] == [0, 2, 10, 12]
 
@@ -80,12 +81,6 @@ def test_channel_discovery_requires_rig_input(tmp_path):
 def test_camera_settings(session_root):
     epoch = next((session_root / "fib").glob("hsfp_*"))
     assert dataset(epoch).camera_settings.data["source"] == "dcam_applied_readback"
-
-
-def test_explicit_channels_override_rig(session_root):
-    epoch = next((session_root / "fib").glob("hsfp_*"))
-    contract = dataset(epoch, channels=[7, 2])
-    assert [stream.name for stream in contract.channels] == ["channel_7", "channel_2"]
 
 
 def test_optional_software_events_are_absent(session_root):
