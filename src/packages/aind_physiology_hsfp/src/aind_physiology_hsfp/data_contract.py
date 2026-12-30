@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from aind_behavior_services.session import Session
-from contraqctor.contract import Collection, Dataset, Metadata, Reader, describe_contract, optional
+from contraqctor.contract import Collection, Dataset, Metadata, Reader, optional
 from contraqctor.contract.csv import Csv
 from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
@@ -167,9 +167,8 @@ class HsfpDataset(Dataset):
     software_events = HsfpSoftwareEvents("SoftwareEvents", name="SoftwareEvents")
 
 
-@functools.lru_cache
-def _dataset_type(channels: tuple[int, ...]) -> type[HsfpDataset]:
-    """Declare one required TIFF stream for each configured cuTTLefish channel."""
+def _epoch_contract(root: str | os.PathLike[str] | None, channels: Sequence[int]) -> HsfpDataset:
+    """Build the contract with one required TIFF stream per configured channel."""
     streams = {
         f"channel_{channel}": TiffStack(
             f"channel_{channel}",
@@ -177,7 +176,8 @@ def _dataset_type(channels: tuple[int, ...]) -> type[HsfpDataset]:
         )
         for channel in channels
     }
-    return type("HsfpEpoch", (HsfpDataset,), streams)
+    # Contraqctor binds streams from class attributes when the dataset is instantiated.
+    return type("HsfpEpoch", (HsfpDataset,), streams)(root, name="hsfp")
 
 
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
@@ -201,9 +201,9 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
     """
     if channels is None:
         channels = acquired_channels(root)
-    return _dataset_type(tuple(channels))(root, name="hsfp")
+    return _epoch_contract(root, channels)
 
 
 def render_dataset() -> str:
     """Render an example epoch contract without reading files."""
-    return to_html(describe_contract(_dataset_type(_DEFAULT_CHANNELS)(name="hsfp"), check_presence=False))
+    return to_html(_epoch_contract(None, _DEFAULT_CHANNELS).describe(check_presence=False))
