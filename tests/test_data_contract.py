@@ -7,11 +7,21 @@ from aind_physiology_hsfp.rig import AindPhysioHsfpRig
 from contraqctor.contract import UnsupportedVersionError
 
 
-def test_dataset_reads_epoch(session_root):
+@pytest.mark.parametrize("recorded_version", [__semver__, "0.1.0"])
+def test_dataset_reads_epoch(session_root, recorded_version):
     epoch = next((session_root / "fib").glob("hsfp_*"))
+    for name in ("rig_input.json", "task_input.json"):
+        snapshot = epoch / "Logs" / name
+        payload = json.loads(snapshot.read_text(encoding="utf-8"))
+        payload["version"] = recorded_version
+        snapshot.write_text(json.dumps(payload), encoding="utf-8")
+
     contract = dataset(epoch)
     assert isinstance(contract.metadata.rig.data, AindPhysioHsfpRig)
+    assert contract.metadata.rig.data.version == recorded_version
+    assert contract.metadata.task.data.version == recorded_version
     assert contract.metadata.task.data.task_parameters.measurements[0].fiber_number == 0
+    assert [stream.name for stream in contract.channels] == [f"channel_{n}" for n in range(1, 6)]
     metadata = contract.frame_metadata.data
     assert len(metadata) == 50
     assert sorted(metadata["Channel"].unique()) == [1, 2, 3, 4, 5]

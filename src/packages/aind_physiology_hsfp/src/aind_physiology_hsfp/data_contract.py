@@ -7,6 +7,7 @@ import dataclasses
 import functools
 import os
 from pathlib import Path
+from typing import Annotated
 
 import numpy as np
 from aind_behavior_services.session import Session
@@ -25,6 +26,7 @@ from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
 from contraqctor.contract.render import to_html
 from contraqctor.contract.versions import release_version
+from pydantic import AfterValidator
 
 from aind_physiology_hsfp import __semver__
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig
@@ -146,6 +148,27 @@ class HsfpSoftwareEvents(Collection):
     )
 
 
+def _validate_v01_version(version: str) -> str:
+    if not _V01_CONTRACT.contains(release_version(version)):
+        raise ValueError(f"Version {version!r} is outside the HSFP 0.1 contract range.")
+    return version
+
+
+_V01Version = Annotated[str, AfterValidator(_validate_v01_version)]
+
+
+class HsfpV01Rig(AindPhysioHsfpRig):
+    """Rig snapshots from the HSFP 0.1 data format."""
+
+    version: _V01Version = __semver__
+
+
+class HsfpV01TaskLogic(AindPhysioHsfpTaskLogic):
+    """Task logic snapshots from the HSFP 0.1 data format."""
+
+    version: _V01Version = __semver__
+
+
 class HsfpDataset(Dataset):
     """One HSFP acquisition epoch and its metadata, TIFF stacks and acquisition logs."""
 
@@ -154,8 +177,8 @@ class HsfpDataset(Dataset):
     metadata = Metadata(
         "Logs",
         session=Session,
-        rig=AindPhysioHsfpRig,
-        task=AindPhysioHsfpTaskLogic,
+        rig=HsfpV01Rig,
+        task=HsfpV01TaskLogic,
         session_path="session_input.json",
         rig_path="rig_input.json",
         task_path="task_input.json",
@@ -191,10 +214,8 @@ class HsfpDataset(Dataset):
     channels = HsfpTiffStacks()
 
 
-versions = ContractVersions(
-    VersionRange(f"=={release_version(HsfpDataset.version)}", HsfpDataset),
-    prerelease="warn",
-)
+_V01_CONTRACT = VersionRange(">=0.1,<0.2", HsfpDataset)
+versions = ContractVersions(_V01_CONTRACT, prerelease="warn")
 dataset = versions.open
 
 
