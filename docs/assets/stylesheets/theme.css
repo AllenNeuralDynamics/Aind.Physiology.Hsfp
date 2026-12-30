@@ -1,0 +1,80 @@
+/* Palette and page layout adapted from the AIND VR Foraging documentation. */
+:root {
+  --hsfp-ink: #0b0b0f;
+  --hsfp-accent: #2f6df6;
+  --hsfp-panel: #f3f5f9;
+  --hsfp-line: #d9dde6;
+}
+
+[data-md-color-scheme="slate"] {
+  --hsfp-panel: #1b1d24;
+  --hsfp-line: #2c303b;
+}
+
+.md-header {
+  background: var(--hsfp-ink);
+  color: white;
+  border-bottom: 3px solid var(--hsfp-accent);
+}
+
+.md-header a {
+  color: white;
+}
+
+body, .md-main {
+  background: var(--hsfp-panel);
+}
+
+.md-content__inner {
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--hsfp-line);
+  border-radius: 0.6rem;
+  padding: 1.5rem clamp(0.75rem, 4vw, 2rem);
+  margin-top: 1rem;
+}
+
+.md-typeset h1 {
+  border-bottom: 3px solid var(--hsfp-ink);
+  padding-bottom: 0.4rem;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h1 {
+  border-bottom-color: var(--hsfp-accent);
+}
+
+.md-typeset h2 {
+  padding: 0.35rem 0.75rem;
+  border-left: 5px solid var(--hsfp-accent);
+  background: var(--hsfp-panel);
+  border-radius: 0 0.3rem 0.3rem 0;
+}
+
+.md-typeset .md-button {
+  background: var(--hsfp-ink);
+  color: white;
+  border-color: var(--hsfp-ink);
+}
+
+.md-typeset .md-button:hover {
+  background: var(--hsfp-accent);
+  color: white;
+  border-color: var(--hsfp-accent);
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--hsfp-ink);
+  color: white;
+}
+
+.md-footer {
+  background: var(--hsfp-ink);
+  color: white;
+}
+
+.dataset-tree {
+  width: 100%;
+  height: 35rem;
+  background: white;
+  border: 1px solid var(--hsfp-line);
+  border-radius: 0.4rem;
+}

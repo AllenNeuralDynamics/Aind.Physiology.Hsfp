@@ -10,6 +10,13 @@ aind-physiology-hsfp = { workspace = true }
 aind-physiology-hsfp-data-mappers = { workspace = true }
 
 [dependency-groups]
+docs = [
+    "zensical",
+    "mkdocstrings-python",
+    "griffe-pydantic",
+    "mkdocs-autorefs",
+    "aind-physiology-hsfp[data]",
+]
 dev = ["pytest", "ruff", "codespell", "aind-physiology-hsfp[data]", "aind-physiology-hsfp-data-mappers"]
 
 [tool.uv]

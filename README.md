@@ -94,6 +94,18 @@ start = epoch.software_events.start_session_time.data
 uv run hsfp regenerate
 ```
 
+## 📚 Documentation
+
+The [HSFP documentation website](https://allenneuraldynamics.github.io/Aind.Physiology.Hsfp/) covers acquisition, the configuration models, JSON schemas, and the data contract. To preview the site locally:
+
+```powershell
+uv sync --locked --group docs
+uv run --no-sync python docs/generate.py
+uv run --no-sync zensical serve
+```
+
+To build the static site, run `uv run --no-sync zensical build --clean --strict`.
+
 ## 🧪 Tests
 
 ```powershell

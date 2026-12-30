@@ -1,0 +1,79 @@
+site_name: AIND Hyperspectral Fiber Photometry
+site_description: HSFP acquisition, configuration, and data reference
+site_url: https://allenneuraldynamics.github.io/Aind.Physiology.Hsfp/
+copyright: Copyright &copy; Allen Institute for Neural Dynamics
+repo_url: https://github.com/AllenNeuralDynamics/Aind.Physiology.Hsfp
+repo_name: GitHub
+edit_uri: blob/main/docs/
+
+theme:
+  name: material
+  icon:
+    logo: lucide/activity
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: lucide/sun
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: lucide/moon
+        name: Switch to light mode
+  features:
+    - content.code.copy
+    - content.action.view
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.instant
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+
+extra_css:
+  - assets/stylesheets/theme.css
+
+exclude_docs: |
+  generate.py
+
+plugins:
+  - search
+  - awesome-nav
+  - autorefs
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths:
+            - src/packages/aind_physiology_hsfp/src
+          options:
+            extensions:
+              - griffe_pydantic
+            show_root_heading: true
+            show_root_full_path: false
+            show_if_no_docstring: true
+            inherited_members: true
+            members_order: source
+            separate_signature: true
+            unwrap_annotated: true
+            filters:
+              - "!^_"
+            docstring_section_style: spacy
+            show_symbol_type_heading: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - toc:
+      permalink: true
