@@ -29,7 +29,10 @@ static class Program
         var camera = PwmSettings0.GetPayload(messages.Single(m => m.Address == PwmSettings0.Address));
         var laser = PwmSettings2.GetPayload(messages.Single(m => m.Address == PwmSettings2.Address));
         Require(camera.OnDurationUs == 50 && camera.OnDurationUs + camera.OffDurationUs == period, "IO0 PWM");
-        Require(laser.OffsetUs == period * block + 15 && laser.OnDurationUs == period * block
+        Require(camera.OffsetUs == (block == 1 ? 0 : period), "PWM startup offset");
+        var firstLaser = PwmSettings1.GetPayload(messages.Single(m => m.Address == PwmSettings1.Address));
+        Require(firstLaser.OffsetUs == camera.OffsetUs + 15, "first laser delay");
+        Require(laser.OffsetUs == camera.OffsetUs + period * block + 15 && laser.OnDurationUs == period * block
             && laser.OnDurationUs + laser.OffDurationUs == 5 * period * block, "laser PWM");
         return rig;
     }

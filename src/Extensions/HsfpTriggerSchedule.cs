@@ -8,11 +8,18 @@ using System.Collections.Generic;
 /// </summary>
 public static class HsfpTriggerSchedule
 {
+    // With offset zero the board drives IO0 immediately, before it primes the alarm queue.
+    // Delay the whole multi-frame train together so the first laser deadline has the same head start.
+    static int StartupOffset(AindPhysiologyHsfp.TriggerTiming timing)
+    {
+        return timing.FramesPerLightSource > 1 ? timing.FramePeriodUs : 0;
+    }
+
     /// <summary>PWM output of the camera trigger (channel 0).</summary>
     public static PwmSettingsPayload Camera(AindPhysiologyHsfp.AindPhysioHsfpRig rig)
     {
         var timing = Validate(rig);
-        return Create(0, timing.CameraTriggerDurationUs, timing.FramePeriodUs);
+        return Create(StartupOffset(timing), timing.CameraTriggerDurationUs, timing.FramePeriodUs);
     }
 
     /// <summary>PWM output of the light source on a used cuTTLefish channel.</summary>
@@ -26,7 +33,7 @@ public static class HsfpTriggerSchedule
         }
         var block = (long)timing.FramePeriodUs * timing.FramesPerLightSource;
         if (block > uint.MaxValue / count) throw new ArgumentException("Laser cycle exceeds the PWM register range.");
-        return Create(channel.Index * block + timing.LightSourceDelayUs, timing.LightSourceOnDurationUs, count * block);
+        return Create(StartupOffset(timing) + channel.Index * block + timing.LightSourceDelayUs, timing.LightSourceOnDurationUs, count * block);
     }
 
     /// <summary>Camera frame rate (Hz), or 0 if the rig does not define the timing.</summary>

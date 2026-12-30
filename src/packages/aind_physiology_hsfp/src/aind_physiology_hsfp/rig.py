@@ -64,10 +64,15 @@ class TriggerTiming(BaseModel):
             )
         return self
 
+    @property
+    def _startup_offset_us(self) -> int:
+        """Time for cuTTLefish to prime its alarm queue before the first multi-frame edge."""
+        return self.frame_period_us if self.frames_per_light_source > 1 else 0
+
     def camera_schedule(self) -> PwmSchedule:
         """PWM output of the camera trigger (channel 0)."""
         return PwmSchedule(
-            offset_us=0,
+            offset_us=self._startup_offset_us,
             on_duration_us=self.camera_trigger_duration_us,
             off_duration_us=self.frame_period_us - self.camera_trigger_duration_us,
         )
@@ -78,7 +83,7 @@ class TriggerTiming(BaseModel):
             raise IndexError(f"Light source index {index} is out of range for {count} light sources.")
         block_us = self.frames_per_light_source * self.frame_period_us
         return PwmSchedule(
-            offset_us=index * block_us + self.light_source_delay_us,
+            offset_us=self._startup_offset_us + index * block_us + self.light_source_delay_us,
             on_duration_us=self.light_source_on_duration_us,
             off_duration_us=count * block_us - self.light_source_on_duration_us,
         )
