@@ -8,6 +8,7 @@ using BitMiracle.LibTiff.Classic;
 using Bonsai;
 
 [Combinator]
+[WorkflowElementCategory(ElementCategory.Sink)]
 [Description("Writes an HSFP frame block as a TIFF and matching metadata CSV. Emits the saved frame count after both files close.")]
 public class HsfpWriter
 {
@@ -19,32 +20,50 @@ public class HsfpWriter
             var directory = Path.GetDirectoryName(tiffPath);
             var csvPath = Path.Combine(directory, Path.GetFileNameWithoutExtension(tiffPath) + "_metadata.csv");
             if (File.Exists(tiffPath)) throw new IOException("TIFF already exists: " + tiffPath);
+            if (File.Exists(csvPath)) throw new IOException("CSV already exists: " + csvPath);
             Directory.CreateDirectory(directory);
+
             var gate = new object();
-            var subscription = Observable.Using(
-                () => new StreamWriter(new FileStream(csvPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read)),
-                csv => Observable.Using(
+            var subscription = frames.Synchronize(gate).Publish(sharedFrames =>
+            {
+                var tiff = WriteFrames(sharedFrames,
                     () => new TiffWriter.TiffStackWriter(tiffPath, true, Compression.LZW, false, null),
-                    tiff =>
-                    {
-                        csv.WriteLine("DarkFrameIndex,FrameCounter,Timestamp,Seconds,Channel");
-                        return frames.Synchronize(gate).Aggregate(0, (index, frame) =>
-                        {
-                            tiff.WriteFrame(frame.Image);
-                            csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2:R},{3:R},{4}",
-                                index, frame.FrameCounter, frame.Timestamp, frame.Seconds, frame.Channel));
-                            return index + 1;
-                        }).Select(count =>
-                        {
-                            // Rx Using also releases these resources on cancellation or error.
-                            // Explicit disposal here makes success observable only after close.
-                            tiff.Dispose();
-                            csv.Dispose();
-                            return count;
-                        });
-                    })).Subscribe(observer);
+                    (writer, frame, _) => writer.WriteFrame(frame.Image));
+                var csv = WriteFrames(sharedFrames,
+                    () => new StreamWriter(new FileStream(csvPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read)),
+                    WriteCsvRow,
+                    writer => writer.WriteLine("DarkFrameIndex,FrameCounter,Timestamp,Seconds,Channel"));
+                return tiff.Zip(csv, (_, count) => count);
+            }).Subscribe(observer);
+
             // Cancellation can arrive on the UI thread while a camera callback is writing.
             return Disposable.Create(() => { lock (gate) subscription.Dispose(); });
         }));
+    }
+
+    static IObservable<int> WriteFrames<TWriter>(IObservable<HsfpFrame> frames, Func<TWriter> open,
+        Action<TWriter, HsfpFrame, int> write, Action<TWriter> initialize = null)
+        where TWriter : IDisposable
+    {
+        return Observable.Using(open, writer =>
+        {
+            if (initialize != null) initialize(writer);
+            return frames.Aggregate(0, (index, frame) =>
+            {
+                write(writer, frame, index);
+                return index + 1;
+            }).Select(count =>
+            {
+                // Report success only after close. Using handles cancellation and errors.
+                writer.Dispose();
+                return count;
+            });
+        });
+    }
+
+    static void WriteCsvRow(StreamWriter writer, HsfpFrame frame, int index)
+    {
+        writer.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2:R},{3:R},{4}",
+            index, frame.FrameCounter, frame.Timestamp, frame.Seconds, frame.Channel));
     }
 }
