@@ -65,11 +65,14 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 ## 📁 Data
 
+Start Experiment saves 200 camera-only frames before illuminated recording. The workflow verifies laser emission is off, closes the dark TIFF and CSV, then verifies emission is on before arming the illuminated frame loggers. Manual laser commands are ignored during preparation. Cancellation or a capture, write, or laser verification error prevents recording from starting.
+
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
+| `dark_frames/` | Dark TIFF stack and paired metadata. The channel identifies the light source scheduled for each exposure. |
 | `frame_metadata.csv` | `FrameCounter`, `Timestamp`, `Seconds` and `Channel` of every frame |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |

@@ -265,6 +265,12 @@
             <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p6:HsfpSpectrumRois">
               <rx:Name>SpectrumRois</rx:Name>
             </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>ArmExperimentLogging</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p6:HsfpLaserCommand">
+              <rx:Name>ManualLaserCommands</rx:Name>
+            </Expression>
           </Nodes>
           <Edges>
             <Edge From="4" To="5" Label="Source1" />
@@ -390,6 +396,37 @@
         </Combinator>
       </Expression>
       <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
+      <Expression xsi:type="GroupWorkflow">
+        <Name>SimulateBackgroundCapture</Name>
+        <Description>Exercise the launcher without issuing OBIS commands or saving dark frames.</Description>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>StartLogging</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Delay">
+                <rx:DueTime>PT0.5S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>EndExperiment</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:TakeUntil" />
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>ArmExperimentLogging</Name>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1" />
+            <Edge From="1" To="3" Label="Source1" />
+            <Edge From="3" To="4" Label="Source1" />
+            <Edge From="2" To="3" Label="Source2" />
+          </Edges>
+        </Workflow>
+      </Expression>
     </Nodes>
     <Edges>
       <Edge From="0" To="1" Label="Source1" />

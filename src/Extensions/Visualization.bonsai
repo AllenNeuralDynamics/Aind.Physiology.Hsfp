@@ -326,7 +326,7 @@
                     <Combinator xsi:type="p1:HsfpAllLasersCommands" />
                   </Expression>
                   <Expression xsi:type="MulticastSubject">
-                    <Name>LaserCommands</Name>
+                    <Name>ManualLaserCommands</Name>
                   </Expression>
                 </Nodes>
                 <Edges>
@@ -736,7 +736,7 @@
                     </Combinator>
                   </Expression>
                   <Expression xsi:type="MulticastSubject">
-                    <Name>LaserCommands</Name>
+                    <Name>ManualLaserCommands</Name>
                   </Expression>
                 </Nodes>
                 <Edges>

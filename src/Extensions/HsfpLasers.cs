@@ -45,6 +45,17 @@ public class HsfpLaser
     [Description("The nominal wavelength the laser reports (nm).")]
     public double Wavelength { get; private set; }
 
+    // Each pair is addressed to this laser on its controller. Bonsai issues
+    // one request at a time and checks the matching reply before advancing.
+    internal HsfpLaserCommand[] EmissionRequests(bool enabled)
+    {
+        return new[]
+        {
+            new HsfpLaserCommand(Channel, new SetEmission { Enabled = enabled }.CreateCommand(LaserChannel)),
+            new HsfpLaserCommand(Channel, new GetState().CreateCommand(LaserChannel)) { ExpectedEmission = enabled }
+        };
+    }
+
     public override string ToString()
     {
         return string.Format("Ch {0}: {1} S/N {2} on {3} channel {4} ({5:F0} nm)", Channel, Model, SerialNumber, PortName, LaserChannel, Wavelength);
@@ -68,6 +79,8 @@ public class HsfpLaserCommand
 
     [Description("The cuTTLefish channel of the light source.")]
     public int Channel { get; private set; }
+
+    public bool? ExpectedEmission { get; internal set; }
 
     public ObisCommand Command { get; private set; }
 
@@ -95,6 +108,17 @@ public class HsfpAllLasersCommands
     }
 }
 
+[Combinator]
+[WorkflowElementCategory(ElementCategory.Transform)]
+[Description("Creates an emission command and a matching state query for each OBIS laser.")]
+public class CreateHsfpEmissionRequests
+{
+    public IObservable<HsfpLaserCommand> Process(IObservable<Tuple<bool, HsfpLaser[]>> source)
+    {
+        return source.SelectMany(value => value.Item2.SelectMany(laser => laser.EmissionRequests(value.Item1)));
+    }
+}
+
 /// <summary>A reply of the laser of one light source.</summary>
 public class HsfpLaserReply
 {
@@ -112,6 +136,18 @@ public class HsfpLaserReply
 
     [Description("The cuTTLefish channel of the light source.")]
     public int Channel { get; private set; }
+
+    public bool? Emission
+    {
+        get
+        {
+            if (Reply == null || !Reply.IsSuccess || !(Reply.Value is LaserState)) return null;
+            // The Bonsai script compiler cannot bind the OBIS init-only property (CS1545).
+            var state = JObject.FromObject(Reply.Value);
+            var emission = state.GetValue("Emission", StringComparison.OrdinalIgnoreCase);
+            return emission != null && emission.Type == JTokenType.Boolean ? emission.Value<bool>() : (bool?)null;
+        }
+    }
 
     public ObisReply Reply { get; private set; }
 

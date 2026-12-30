@@ -268,6 +268,18 @@
             <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p6:HsfpSpectrumRois">
               <rx:Name>SpectrumRois</rx:Name>
             </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>PrepareBackgroundCapture</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Notification(p2:Unit)">
+              <rx:Name>BackgroundCaptureResult</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>ArmExperimentLogging</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p6:HsfpLaserCommand">
+              <rx:Name>ManualLaserCommands</rx:Name>
+            </Expression>
           </Nodes>
           <Edges>
             <Edge From="4" To="5" Label="Source1" />
@@ -341,6 +353,7 @@
       </Expression>
       <Expression xsi:type="WorkflowOutput" />
       <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
+      <Expression xsi:type="IncludeWorkflow" Path="Extensions\CaptureBackground.bonsai" />
     </Nodes>
     <Edges>
       <Edge From="0" To="1" Label="Source1" />
