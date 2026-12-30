@@ -50,7 +50,7 @@
       </Expression>
       <Expression xsi:type="GroupWorkflow">
         <Name>ArmAfterBackgroundCapture</Name>
-        <Description>Stop background triggers and restore illumination after the writer confirms all 200 frames.</Description>
+        <Description>Stop background triggers and restore illumination after the writer closes the dark files.</Description>
         <Workflow>
           <Nodes>
             <Expression xsi:type="SubscribeSubject">

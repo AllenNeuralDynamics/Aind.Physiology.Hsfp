@@ -65,7 +65,7 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 ## 📁 Data
 
-Start Experiment saves 200 camera-only frames before illuminated recording. The workflow verifies laser emission is off, closes the dark TIFF and CSV, then verifies emission is on before arming the illuminated frame loggers. Manual laser commands are ignored during preparation. Cancellation or a capture, write, or laser verification error prevents recording from starting.
+Start Experiment takes up to 200 camera-only frames before illuminated recording. The workflow verifies laser emission is off, closes the dark TIFF and CSV, then verifies emission is on before arming the illuminated frame loggers. Manual laser commands are ignored during preparation. Cancellation, a timeout, or a reported error prevents recording from starting.
 
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
