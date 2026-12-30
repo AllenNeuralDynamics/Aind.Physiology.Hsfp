@@ -8,11 +8,21 @@ from pathlib import Path
 
 import numpy as np
 from aind_behavior_services.session import Session
-from contraqctor.contract import Collection, Dataset, DynamicCollection, Metadata, Reader, optional
+from contraqctor.contract import (
+    Collection,
+    ContractVersions,
+    Dataset,
+    DynamicCollection,
+    Metadata,
+    Reader,
+    VersionRange,
+    optional,
+)
 from contraqctor.contract.csv import Csv
 from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
 from contraqctor.contract.render import to_html
+from contraqctor.contract.versions import release_version
 
 from aind_physiology_hsfp import __semver__
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig
@@ -184,20 +194,30 @@ class HsfpDataset(Dataset):
     channels = HsfpTiffStacks()
 
 
+versions = ContractVersions(
+    VersionRange(f"=={release_version(HsfpDataset.version)}", HsfpDataset),
+    prerelease="warn",
+)
+
+
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
     """Return the cuTTLefish channels with a light source in the epoch's rig."""
-    return list(HsfpDataset(root).metadata.rig.read().light_sources())
+    return list(dataset(root).metadata.rig.read().light_sources())
 
 
-def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None) -> HsfpDataset:
+def dataset(
+    root: str | os.PathLike[str], channels: Sequence[int] | None = None, *, version: str | None = None
+) -> HsfpDataset:
     """Open the data contract of one HSFP acquisition epoch.
 
     Args:
         root: Path to the epoch directory (``<session>/fib/hsfp_<datetime>``).
         channels: Acquired channels, i.e. the cuTTLefish channels with a light source. By default, they are read
             from the epoch's rig input.
+        version: Contract version to open. By default, read the version from the epoch's task input.
     """
-    epoch = HsfpDataset(root, name="hsfp")
+    epoch = versions.open(root, version=version)
+    epoch.name = "hsfp"
     if channels is not None:
         epoch.channels.channel_numbers = tuple(channels)
     return epoch
@@ -205,4 +225,4 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
 
 def render_dataset() -> str:
     """Render the epoch contract without reading files."""
-    return to_html(HsfpDataset(name="hsfp").describe(check_presence=False))
+    return to_html(versions.latest(name="hsfp").describe(check_presence=False))

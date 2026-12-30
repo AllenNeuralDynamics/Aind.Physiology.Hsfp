@@ -1,5 +1,10 @@
-from aind_physiology_hsfp.data_contract import dataset, render_dataset
+import json
+
+import pytest
+from aind_physiology_hsfp import __semver__
+from aind_physiology_hsfp.data_contract import HsfpDataset, dataset, render_dataset
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig
+from contraqctor.contract import UnsupportedVersionError
 
 
 def test_dataset_reads_epoch(session_root):
@@ -18,6 +23,18 @@ def test_software_events_are_jsonl(tmp_path):
     contract = dataset(tmp_path)
     for stream in contract.software_events:
         assert str(stream.resolved_path).endswith(".jsonl")
+
+
+def test_dataset_selects_contract_by_task_version(session_root):
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    task_file = epoch / "Logs/task_input.json"
+    task_input = json.loads(task_file.read_text(encoding="utf-8"))
+    task_input["version"] = "99.0.0"
+    task_file.write_text(json.dumps(task_input), encoding="utf-8")
+
+    with pytest.raises(UnsupportedVersionError, match="99.0.0"):
+        dataset(epoch)
+    assert isinstance(dataset(epoch, version=__semver__), HsfpDataset)
 
 
 def test_tiff_stack_reads_frames_across_chunks(tmp_path):
