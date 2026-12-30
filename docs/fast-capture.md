@@ -43,7 +43,7 @@ Laser times are corrected for the configured delay and compared with IO0 using a
 
 ## Run each hardware case
 
-From the checkout root, launch each case separately. The launcher copies the local session settings into a per-run `Session.json` and stamps `date` and `session_name` with the same current UTC time. Each launch gets its own session folder under the rig output directory. Epochs remain under that session's `fib` directory.
+From the checkout root, launch each case separately. The launcher copies the local session settings into a per-run `Session.json` and stamps `date` and `session_name` with the same current UTC time. Each launch gets its own session folder under the rig output directory. Epochs remain under that session's `fib` directory. The launcher prints the full path to `bonsai-console.log` before opening Bonsai. It streams standard output and standard error to both PowerShell and this file at the session root, including preview calibration and Harp console warnings. All Start/Stop attempts in the same Bonsai instance share the log, even if no epoch starts. Close Bonsai to finish the launch.
 
 ```powershell
 .\scripts\start-bench-run.ps1 -Case overlong
