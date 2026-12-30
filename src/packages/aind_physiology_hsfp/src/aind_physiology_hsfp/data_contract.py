@@ -5,20 +5,10 @@ import functools
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 from aind_behavior_services.session import Session
-from contraqctor.contract import (
-    Collection,
-    Dataset,
-    DataStream,
-    DynamicCollection,
-    Metadata,
-    MetadataFile,
-    Reader,
-    optional,
-)
+from contraqctor.contract import Collection, Dataset, DynamicCollection, Metadata, MetadataFile, Reader, optional
 from contraqctor.contract.csv import Csv
 from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
@@ -197,12 +187,6 @@ class HsfpDataset(Dataset):
     )
     software_events = HsfpSoftwareEvents("SoftwareEvents", name="SoftwareEvents")
     channels = HsfpTiffStacks()
-
-    def __getitem__(self, name: str) -> DataStream[Any]:
-        """Look up a stream, including legacy top-level channel keys."""
-        if name.startswith("channel_"):
-            return self.channels[name]
-        return super().__getitem__(name)
 
 
 def _channels_from_rig(rig: MetadataFile[AindPhysioHsfpRig]) -> tuple[int, ...]:

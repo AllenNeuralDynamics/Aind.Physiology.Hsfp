@@ -29,10 +29,7 @@ def test_tiff_stack_reads_frames_across_chunks(tmp_path):
         with tifffile.TiffWriter(tmp_path / "channel_1" / f"frame_{chunk:04d}.tiff", bigtiff=True) as writer:
             for i in range(3):  # one page per frame, as written by the Bonsai TiffWriter
                 writer.write(np.full((4, 6), 10 * chunk + i, np.uint16), contiguous=False)
-    epoch = dataset(tmp_path)
-    stack = epoch.channels["channel_1"]
-    assert epoch["channel_1"] is stack
-    reader = stack.read()
+    reader = dataset(tmp_path).channels["channel_1"].read()
     assert reader.number_of_frames == 6
     assert [int(frame[0, 0]) for frame in reader.get_frames([0, 2, 3, 5])] == [0, 2, 10, 12]
 
