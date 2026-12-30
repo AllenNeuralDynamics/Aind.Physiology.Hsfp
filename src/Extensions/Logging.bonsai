@@ -343,11 +343,12 @@
                             <Property Name="DeviceName" />
                           </PropertyMappings>
                         </Expression>
-                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogDataSchema.bonsai">
+                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogAllText.bonsai">
                           <SubjectName>LoggingRootPath</SubjectName>
                           <Modality xsi:nil="true" />
                           <DeviceName xsi:nil="true" />
                           <LogName>session_output</LogName>
+                          <Extension>json</Extension>
                         </Expression>
                         <Expression xsi:type="SubscribeSubject">
                           <Name>RigSchema</Name>
@@ -365,11 +366,12 @@
                             <Property Name="DeviceName" />
                           </PropertyMappings>
                         </Expression>
-                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogDataSchema.bonsai">
+                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogAllText.bonsai">
                           <SubjectName>LoggingRootPath</SubjectName>
                           <Modality xsi:nil="true" />
                           <DeviceName xsi:nil="true" />
                           <LogName>rig_output</LogName>
+                          <Extension>json</Extension>
                         </Expression>
                         <Expression xsi:type="SubscribeSubject">
                           <Name>TaskSchema</Name>
@@ -387,11 +389,12 @@
                             <Property Name="DeviceName" />
                           </PropertyMappings>
                         </Expression>
-                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogDataSchema.bonsai">
+                        <Expression xsi:type="IncludeWorkflow" Path="AllenNeuralDynamics.Core:LogAllText.bonsai">
                           <SubjectName>LoggingRootPath</SubjectName>
                           <Modality xsi:nil="true" />
                           <DeviceName xsi:nil="true" />
                           <LogName>task_output</LogName>
+                          <Extension>json</Extension>
                         </Expression>
                         <Expression xsi:type="SubscribeSubject">
                           <Name>RawRigSchema</Name>
