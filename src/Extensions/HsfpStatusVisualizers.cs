@@ -27,7 +27,7 @@ class Latest<T> where T : class
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Renders the operation control panel: a Pause / Resume acquisition toggle (forced on and locked during a session), and the acquisition health tiles: camera rate, dropped frames, channel sequence errors and frames received. Emits a PauseAcquisition or ResumeAcquisition HsfpLauncherCommand per press. Source1 = Frame subject; Source2 = HsfpHealth.")]
+[Description("Renders the operation control panel: Pause / Resume acquisition, all-lasers On and Off commands, and the acquisition health tiles. Emits a HsfpLauncherCommand per press. Source1 = Frame subject; Source2 = HsfpHealth.")]
 public class HsfpHealthVisualizer
 {
     private bool visible = true;
@@ -63,6 +63,11 @@ public class HsfpHealthVisualizer
     [Description("Whether the cuTTLefish trigger sequence is running. Map it from the StartAcquisition (true) and StopAcquisition (false) subjects.")]
     public bool AcquisitionRunning { get { return acquisitionRunning; } set { acquisitionRunning = value; } }
 
+    private volatile HsfpLaser[] lasers;
+    [XmlIgnore]
+    [Description("The lasers found for the rig. Map it from Lasers.")]
+    public HsfpLaser[] Lasers { get { return lasers; } set { lasers = value; } }
+
     public HsfpHealthVisualizer()
     {
         RateTolerance = 0.02;
@@ -93,7 +98,7 @@ public class HsfpHealthVisualizer
         });
     }
 
-    /// <summary>The acquisition toggle. Returns the command of a press, if any.</summary>
+    /// <summary>The operation controls. Returns the command of a press, if any.</summary>
     HsfpLauncherCommandKind? DrawControl(bool sessionActive)
     {
         HsfpLauncherCommandKind? command = null;
@@ -117,6 +122,13 @@ public class HsfpHealthVisualizer
                 ? "Stop the cuTTLefish: no camera triggers and no light source pulses."
                 : "Restart the cuTTLefish: the camera and light sources run again.");
         ImGui.TextColored(running ? HsfpUi.Good : HsfpUi.Warning, running ? "Camera and light sources running" : "Camera and light sources paused");
+        var found = Lasers;
+        ImGui.BeginDisabled(found == null || found.Length == 0);
+        var laserButtonSize = new Vector2((avail.X - HsfpDpi.ItemSpacing.X) / 2f, size.Y);
+        if (ImGui.Button("Turn all lasers on", laserButtonSize)) command = HsfpLauncherCommandKind.LasersOn;
+        ImGui.SameLine();
+        if (ImGui.Button("Turn all lasers off", laserButtonSize)) command = HsfpLauncherCommandKind.LasersOff;
+        ImGui.EndDisabled();
         ImGui.Spacing();
         return command;
     }
