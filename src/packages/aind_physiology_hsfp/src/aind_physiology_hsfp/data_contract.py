@@ -21,9 +21,6 @@ from aind_physiology_hsfp.task_logic import AindPhysioHsfpTaskLogic
 CAMERA_SETTINGS = "camera_settings.json"
 """Camera properties applied by the DCAM driver, relative to the epoch directory."""
 
-RIG_INPUT = "Logs/rig_input.json"
-"""Rig the epoch was acquired with, relative to the epoch directory."""
-
 _DEFAULT_CHANNELS = (1, 2, 3, 4, 5)
 
 
@@ -136,7 +133,7 @@ class HsfpDataset(Dataset):
         rig=AindPhysioHsfpRig,
         task=AindPhysioHsfpTaskLogic,
         session_path="session_input.json",
-        rig_path=Path(RIG_INPUT).name,
+        rig_path="rig_input.json",
         task_path="task_input.json",
     )
     metadata.rig.encoding = "utf-8-sig"
