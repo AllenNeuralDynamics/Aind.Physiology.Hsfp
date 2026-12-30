@@ -44,6 +44,7 @@ public class SimulatedHsfpFrames : Source<HsfpFrame>
             var random = new Random(0);
             var channels = HsfpChannels.Get(Rig).Select(c => c.Channel).ToArray();
             if (channels.Length == 0) channels = Enumerable.Range(1, Math.Max(1, ChannelCount)).ToArray();
+            var block = Rig == null || Rig.Timing == null ? 1 : Rig.Timing.FramesPerLightSource;
             var channelCount = channels.Length;
             var fiberCount = Math.Max(1, FiberCount);
             var width = Math.Max(16, Width);
@@ -51,7 +52,7 @@ public class SimulatedHsfpFrames : Source<HsfpFrame>
             var period = TimeSpan.FromSeconds(1.0 / Math.Max(1, FrameRate));
             return Observable.Interval(period).Select(counter =>
             {
-                var index = (int)(counter % channelCount);
+                var index = (int)(counter / block % channelCount);
                 var seconds = counter * period.TotalSeconds;
                 var image = new IplImage(new Size(width, height), IplDepth.U16, 1);
                 image.SetZero();
@@ -76,7 +77,7 @@ public class SimulatedHsfpFrames : Source<HsfpFrame>
                         System.Runtime.InteropServices.Marshal.Copy(shorts, 0, offset, width);
                     }
                 }
-                return new HsfpFrame(image, channels[index], index, counter, seconds, seconds);
+                return new HsfpFrame(image, channels[index], index, counter, seconds, seconds, counter, (int)(counter % block));
             });
         });
     }

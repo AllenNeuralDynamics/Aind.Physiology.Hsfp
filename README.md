@@ -49,19 +49,22 @@ Paths are relative to `./src/`. Place the ROIs, then click `Start experiment`; n
 
 ## 💡 Temporal multiplexing
 
-The cuTTLefish triggers the camera on channel 0. Channels 1-7 each hold a `LightSource` or `None`; light sources fire one per frame, in channel order, and each defines the acquisition channel with the same number (`channel_3/`, ...).
+The cuTTLefish triggers the camera on channel 0. Channels 1-7 each hold a `LightSource` or `None`; light sources fire one per block, in channel order, and each defines the acquisition channel with the same number (`channel_3/`, ...).
 
 Timing is shared by all light sources, in integer microseconds, so the schedule is exact and never drifts:
 
 | `timing` field | Default | |
 | -------------- | ------: | - |
 | `frame_period_us` | 6667 | Camera period (149.99 Hz) |
+| `frames_per_light_source` | 1 | Consecutive camera triggers per laser block |
 | `camera_trigger_duration_us` | 100 | Camera trigger width |
-| `light_source_on_duration_us` | 1000 | Light source pulse width |
+| `light_source_on_duration_us` | 1000 | Explicit pulse width, up to and including the block duration |
 | `light_source_delay_us` | 0 | Delay from the camera trigger |
 
 > [!Note]
 > The cuTTLefish cannot remove a configured PWM output. If a channel used in a previous session is now unused, power-cycle the board.
+
+[Clock alignment, replay and Windows rig test steps](docs/fast-capture.md)
 
 ## 📁 Data
 
@@ -74,7 +77,7 @@ Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
-| `frame_metadata.csv` | Camera `FrameCounter`, zero-based `FrameIndex` across all frames in this epoch, camera `Timestamp`, Harp `Seconds`, `Channel`, and zero-based `ChannelFrameCounter` within each channel |
+| `frame_metadata.csv` | Camera `FrameCounter`, zero-based `FrameIndex` across all frames in this epoch, camera `Timestamp`, measured IO0 `Seconds`, zero-based `TriggerIndex` and `Slot`, observed laser `Channel`, and zero-based `ChannelFrameCounter` within each channel |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |
 | `regions.json` | ROIs at the start of the acquisition |

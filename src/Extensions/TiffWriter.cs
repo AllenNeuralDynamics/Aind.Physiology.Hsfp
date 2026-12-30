@@ -59,7 +59,7 @@ public class TiffWriter
             () => new TiffStackWriter(fileName, useBigTiff, compression, overwrite, chunkSize),
             writer =>
             {
-                return source.Do(image => writer.WriteFrame(image));
+                return source.Do(image => writer.WriteFrame(image, checkWrites: true));
             });
     }
 
@@ -149,17 +149,18 @@ public class TiffWriter
 
         public void WriteFrame(IplImage image, bool checkWrites = false)
         {
+            WritePixels(image.Width, image.Height, image.Channels, image.Depth, image.WidthStep, image.ImageData, checkWrites);
+            GC.KeepAlive(image);
+        }
+
+        internal void WritePixels(int width, int height, int channels, IplDepth depth, int widthStep, IntPtr imageData, bool checkWrites)
+        {
             if (chunkSize.HasValue && currentFrameIdx >= chunkSize.Value)
             {
                 CloseCurrentFile();
                 currentChunkIdx++;
                 OpenNewFile();
             }
-
-            var width = image.Width;
-            var height = image.Height;
-            var channels = image.Channels;
-            var depth = image.Depth;
 
             int bitsPerSample;
             SampleFormat sampleFormat;
@@ -198,14 +199,11 @@ public class TiffWriter
 
             var bytesPerPixel = (bitsPerSample / 8) * channels;
             var rowBytes = width * bytesPerPixel;
-            var widthStep = image.WidthStep;
 
             if (rowBuffer == null || rowBuffer.Length < rowBytes)
             {
                 rowBuffer = new byte[rowBytes];
             }
-
-            var imageData = image.ImageData;
 
             if (widthStep == rowBytes)
             {

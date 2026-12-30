@@ -280,7 +280,10 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
                 },
                 "imaging": {
                     "sampling_strategy": configs.InterleavedStrategy(
-                        frame_rate=epoch.frame_rate, image_index_sequence=list(range(len(lasers)))
+                        frame_rate=epoch.frame_rate,
+                        image_index_sequence=[
+                            i for i in range(len(lasers)) for _ in range(epoch.rig.timing.frames_per_light_source)
+                        ],
                     ).model_dump(mode="json"),
                     "channels": [
                         {

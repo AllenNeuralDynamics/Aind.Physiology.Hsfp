@@ -4,15 +4,13 @@ using System.ComponentModel;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Xml.Serialization;
-using AllenNeuralDynamics.Cuttlefish;
-using AllenNeuralDynamics.HamamatsuCamera.Models;
 using Bonsai;
 using OpenCV.Net;
 
 /// <summary>A camera frame, tagged with the acquisition channel (light source) it was acquired under.</summary>
 public class HsfpFrame
 {
-    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds)
+    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds, long triggerIndex, int slot)
     {
         Image = image;
         Channel = channel;
@@ -20,7 +18,12 @@ public class HsfpFrame
         FrameCounter = frameCounter;
         Timestamp = timestamp;
         Seconds = seconds;
+        TriggerIndex = triggerIndex;
+        Slot = slot;
     }
+
+    public long TriggerIndex { get; private set; }
+    public int Slot { get; private set; }
 
     /// <summary>Raw camera image.</summary>
     public IplImage Image { get; private set; }
@@ -37,36 +40,8 @@ public class HsfpFrame
     /// <summary>Timestamp of the camera.</summary>
     public double Timestamp { get; private set; }
 
-    /// <summary>Harp time (s) of the light source trigger that the frame was acquired under.</summary>
+    /// <summary>Harp time (s) of the measured IO0 camera trigger.</summary>
     public double Seconds { get; private set; }
-}
-
-[Combinator]
-[WorkflowElementCategory(ElementCategory.Transform)]
-[Description("Tags each camera frame with its acquisition channel: the cuTTLefish channel of the light source in the rising-edge event paired with it.")]
-public class ToHsfpFrame
-{
-    [XmlIgnore]
-    [Description("The rig, whose channels define the light sources. Set via PropertyMapping.")]
-    public AindPhysiologyHsfp.AindPhysioHsfpRig Rig { get; set; }
-
-    public IObservable<HsfpFrame> Process(IObservable<Tuple<Frame, Tuple<Pins, double>>> source)
-    {
-        return source.Select(value =>
-        {
-            var frame = value.Item1;
-            var pins = (int)value.Item2.Item1 & ~(1 << HsfpChannels.CameraChannel);
-            if (pins == 0) throw new InvalidOperationException("Camera frame paired with an event that has no light source channel.");
-            var channel = 1;
-            while ((pins & (1 << channel)) == 0) channel++;
-            var index = HsfpChannels.IndexOf(Rig, channel);
-            if (index < 0)
-            {
-                throw new InvalidOperationException(string.Format("Camera frame paired with cuTTLefish channel {0}, which has no light source in the rig.", channel));
-            }
-            return new HsfpFrame(frame.Image, channel, index, (long)frame.FrameCounter, frame.Timestamp, value.Item2.Item2);
-        });
-    }
 }
 
 /// <summary>Mean fluorescence of each ROI in one frame.</summary>

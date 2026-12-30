@@ -119,9 +119,9 @@ def dataset(root: os.PathLike, channels: Sequence[int] | None = None) -> Dataset
                 reader_params=csv.CsvParams(path=root / "frame_metadata.csv", delimiter=","),
                 description="One row per frame, for all channels: zero-based index in this epoch (FrameIndex), camera "
                 "frame counter (FrameCounter), camera "
-                "timestamp (Timestamp), harp time of the light source trigger (Seconds), cuTTLefish channel of the "
+                "timestamp (Timestamp), measured Harp IO0 time (Seconds; legacy epochs used laser time), cuTTLefish channel of the "
                 "light source (Channel), and index of the frame among the frames of its channel, from 0 "
-                "(ChannelFrameCounter), i.e. its index in the channel's TIFF stack.",
+                "(ChannelFrameCounter), i.e. its index in the channel's TIFF stack. Fast-capture rows include zero-based TriggerIndex and Slot.",
             ),
             Json(
                 "camera_settings",

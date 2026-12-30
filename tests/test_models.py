@@ -60,9 +60,14 @@ def test_schedules_are_phase_locked(used, frame_period_us, delay):
         assert schedule.offset_us + schedule.on_duration_us <= (index + 1) * camera.period_us
 
 
-def test_light_source_pulse_must_fit_its_frame():
-    with pytest.raises(ValidationError, match="must end within its frame"):
-        TriggerTiming(frame_period_us=5000, light_source_on_duration_us=4000, light_source_delay_us=1500)
+def test_seven_frame_schedule_and_width_limit():
+    fields = {"frame_period_us": 576, "frames_per_light_source": 7, "light_source_delay_us": 15}
+    timing = TriggerTiming(**fields, light_source_on_duration_us=4032)
+    assert timing.camera_schedule().period_us == 576
+    laser = timing.light_source_schedule(1, 5)
+    assert (laser.offset_us, laser.period_us, laser.on_duration_us) == (4047, 20160, 4032)
+    with pytest.raises(ValidationError, match="4033 µs exceeds maximum 4032 µs"):
+        TriggerTiming(**fields, light_source_on_duration_us=4033)
 
 
 def test_camera_trigger_must_be_shorter_than_the_frame():

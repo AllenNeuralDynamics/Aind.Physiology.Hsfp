@@ -30,23 +30,18 @@ class TriggerTiming(BaseModel):
     """Timing shared by the camera and every light source. All values are integer microseconds, so the PWM outputs
     of the cuTTLefish board are derived exactly, without rounding.
 
-    The camera is triggered once per frame on channel 0. The light sources fire in turn, one per frame, in channel
-    order: with L light sources, the k-th one fires in frames k, k + L, k + 2L... so its period is exactly L frame
-    periods.
+    Each light source fires once per cycle for the configured width, starting at its block plus the common delay.
     """
 
     frame_period_us: int = Field(
-        default=6667,
-        ge=10,
-        le=1_000_000,
-        description="Time (us) between consecutive camera triggers. The frame rate is 1e6 / frame_period_us, and each "
-        "light source is sampled at 1e6 / (frame_period_us * number of light sources).",
+        default=6667, ge=10, le=1_000_000, description="Time (us) between consecutive camera triggers."
     )
+    frames_per_light_source: int = Field(default=1, ge=1, description="Consecutive camera triggers per laser block.")
     camera_trigger_duration_us: int = Field(
         default=100, ge=1, description="Time (us) the camera trigger stays HIGH in each frame."
     )
     light_source_on_duration_us: int = Field(
-        default=1000, ge=1, description="Time (us) each light source stays on in its frame."
+        default=1000, ge=1, description="Time (us) each light source stays on per block."
     )
     light_source_delay_us: int = Field(
         default=0,
@@ -62,11 +57,10 @@ class TriggerTiming(BaseModel):
                 f"The camera trigger ({self.camera_trigger_duration_us} us) must be shorter than the frame period "
                 f"({self.frame_period_us} us)."
             )
-        if self.light_source_delay_us + self.light_source_on_duration_us > self.frame_period_us:
+        maximum = self.frame_period_us * self.frames_per_light_source
+        if self.light_source_on_duration_us > maximum:
             raise ValueError(
-                f"The light source pulse (delay {self.light_source_delay_us} us + on "
-                f"{self.light_source_on_duration_us} us) must end within its frame ({self.frame_period_us} us), or it "
-                "would overlap the next light source."
+                f"Requested laser width {self.light_source_on_duration_us} µs exceeds maximum {maximum} µs."
             )
         return self
 
@@ -82,10 +76,11 @@ class TriggerTiming(BaseModel):
         """PWM output of the ``index``-th of ``count`` light sources, in firing order."""
         if not 0 <= index < count:
             raise IndexError(f"Light source index {index} is out of range for {count} light sources.")
+        block_us = self.frames_per_light_source * self.frame_period_us
         return PwmSchedule(
-            offset_us=index * self.frame_period_us + self.light_source_delay_us,
+            offset_us=index * block_us + self.light_source_delay_us,
             on_duration_us=self.light_source_on_duration_us,
-            off_duration_us=count * self.frame_period_us - self.light_source_on_duration_us,
+            off_duration_us=count * block_us - self.light_source_on_duration_us,
         )
 
 

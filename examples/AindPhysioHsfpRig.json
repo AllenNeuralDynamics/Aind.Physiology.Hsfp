@@ -50,6 +50,7 @@
   },
   "timing": {
     "frame_period_us": 6667,
+    "frames_per_light_source": 1,
     "camera_trigger_duration_us": 100,
     "light_source_on_duration_us": 1000,
     "light_source_delay_us": 0

@@ -109,3 +109,12 @@ def test_unused_channels_are_skipped(tmp_path, instrument_path, make_epoch, sess
     assert ports["OBIS 445 LX"] == "IO2" and ports["OBIS 561 LS"] == "IO5"
     channels = stream.code[0].parameters["hsfp"]["imaging"]["channels"]
     assert [c["channel"] for c in channels] == [2, 5]
+
+
+def test_block_schedule_uses_compact_laser_indices(tmp_path, make_epoch, session_start):
+    rig = _rig_with_gaps()
+    rig.timing.frames_per_light_source = 7
+    make_epoch(tmp_path, session_start, rig=rig)
+    stream = _map(tmp_path).data_streams[0]
+    strategy = stream.code[0].parameters["hsfp"]["imaging"]["sampling_strategy"]
+    assert strategy["image_index_sequence"] == [0] * 7 + [1] * 7

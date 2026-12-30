@@ -224,7 +224,7 @@ public class HsfpLaserTableVisualizer
         {
             ImGui.TextDisabled(string.Format(
                 "Frame every {0} us ({1:F2} Hz); each light source every {2} us.",
-                timing.FramePeriodUs, HsfpTriggerSchedule.FrameRate(rig), (long)timing.FramePeriodUs * channels.Count));
+                timing.FramePeriodUs, HsfpTriggerSchedule.FrameRate(rig), (long)timing.FramePeriodUs * timing.FramesPerLightSource * channels.Count));
             ImGui.TextDisabled(string.Format(
                 "Light sources: {0} us on, {1} us after their frame's camera trigger.",
                 timing.LightSourceOnDurationUs, timing.LightSourceDelayUs));
