@@ -271,6 +271,12 @@
             <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
               <rx:Name>ArmExperimentLogging</rx:Name>
             </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>DarkCaptureStarted</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>DarkCaptureFinished</rx:Name>
+            </Expression>
             <Expression xsi:type="rx:PublishSubject" TypeArguments="p6:HsfpLaserCommand">
               <rx:Name>ManualLaserCommands</rx:Name>
             </Expression>
