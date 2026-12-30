@@ -65,8 +65,6 @@ Timing is shared by all light sources, in integer microseconds, so the schedule 
 
 ## 📁 Data
 
-Start Experiment verifies that laser emission is off, then acquires 200 background frames. Once the dark TIFF and CSV close, the workflow restores and verifies laser emission before illuminated recording starts. The acquisition panel shows when it is acquiring dark frames and when it is restoring illumination.
-
 Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime>/`:
 
 | Path | Content |
