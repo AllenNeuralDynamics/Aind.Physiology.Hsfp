@@ -70,7 +70,7 @@ Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
-| `frame_metadata.csv` | `FrameCounter`, `Timestamp`, `Seconds` and `Channel` of every frame |
+| `frame_metadata.csv` | Camera `FrameCounter`, zero-based `FrameIndex` across all frames in this epoch, camera `Timestamp`, Harp `Seconds`, `Channel`, and zero-based `ChannelFrameCounter` within each channel |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |
 | `regions.json` | ROIs at the start of the acquisition |

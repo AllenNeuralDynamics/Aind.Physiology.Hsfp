@@ -328,6 +328,11 @@
                   <Expression xsi:type="MulticastSubject">
                     <Name>LaserCommands</Name>
                   </Expression>
+                  <Expression xsi:type="rx:Prepend">
+                    <Operand xsi:type="WorkflowProperty" TypeArguments="sys:Boolean">
+                      <Value>false</Value>
+                    </Operand>
+                  </Expression>
                 </Nodes>
                 <Edges>
                   <Edge From="0" To="1" Label="Source1" />
@@ -341,7 +346,8 @@
                   <Edge From="10" To="11" Label="Source1" />
                   <Edge From="11" To="9" Label="Source5" />
                   <Edge From="12" To="13" Label="Source1" />
-                  <Edge From="13" To="14" Label="Source1" />
+                  <Edge From="13" To="36" Label="Source1" />
+                  <Edge From="36" To="14" Label="Source1" />
                   <Edge From="14" To="9" Label="Source6" />
                   <Edge From="15" To="16" Label="Source1" />
                   <Edge From="16" To="19" Label="Source1" />
