@@ -5,6 +5,7 @@ import functools
 import os
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 from aind_behavior_services.session import Session
@@ -166,18 +167,18 @@ class HsfpDataset(Dataset):
     )
     software_events = HsfpSoftwareEvents("SoftwareEvents", name="SoftwareEvents")
 
-
-def _epoch_contract(root: str | os.PathLike[str] | None, channels: Sequence[int]) -> HsfpDataset:
-    """Build the contract with one required TIFF stream per configured channel."""
-    streams = {
-        f"channel_{channel}": TiffStack(
-            f"channel_{channel}",
-            description=f"Raw frames acquired while the light source on cuTTLefish channel {channel} is on.",
-        )
-        for channel in channels
-    }
-    # Contraqctor binds streams from class attributes when the dataset is instantiated.
-    return type("HsfpEpoch", (HsfpDataset,), streams)(root, name="hsfp")
+    @classmethod
+    def _for_channels(cls, root: str | os.PathLike[str] | None, channels: Sequence[int]) -> Self:
+        """Build the contract with one required TIFF stream per configured channel."""
+        streams = {
+            f"channel_{channel}": TiffStack(
+                f"channel_{channel}",
+                description=f"Raw frames acquired while the light source on cuTTLefish channel {channel} is on.",
+            )
+            for channel in channels
+        }
+        # Contraqctor binds streams from class attributes when the dataset is instantiated.
+        return type("HsfpEpoch", (cls,), streams)(root, name="hsfp")
 
 
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
@@ -201,9 +202,9 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
     """
     if channels is None:
         channels = acquired_channels(root)
-    return _epoch_contract(root, channels)
+    return HsfpDataset._for_channels(root, channels)
 
 
 def render_dataset() -> str:
     """Render an example epoch contract without reading files."""
-    return to_html(_epoch_contract(None, _DEFAULT_CHANNELS).describe(check_presence=False))
+    return to_html(HsfpDataset._for_channels(None, _DEFAULT_CHANNELS).describe(check_presence=False))
