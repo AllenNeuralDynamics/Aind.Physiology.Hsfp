@@ -13,7 +13,7 @@ import os
 import platform
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import git
 import pandas as pd
@@ -26,7 +26,7 @@ from aind_data_schema.core import acquisition
 from aind_data_schema_models.modalities import Modality
 from aind_data_schema_models.units import PowerUnit, SizeUnit, TimeUnit
 from aind_physiology_hsfp import __semver__
-from aind_physiology_hsfp.data_contract import dataset
+from aind_physiology_hsfp.data_contract import HsfpDataset, dataset
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig, LightSource
 from aind_physiology_hsfp.task_logic import AindPhysioHsfpTaskLogic, Measurement
 from clabe.data_mapper.helpers import snapshot_bonsai_environment
@@ -134,29 +134,29 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
     @staticmethod
     def _read_epoch(path: Path) -> _HsfpEpoch:
         contract = dataset(path)
-        rig = cast(AindPhysioHsfpRig, contract["rig_input"].read())
+        rig = contract.metadata.rig.data
         channels = list(rig.light_sources())
         start_time, end_time = AindAcquisitionDataMapper._read_session_times(contract)
         return _HsfpEpoch(
             path=path,
             start_time=start_time,
             end_time=end_time,
-            session=cast(Session, contract["session_input"].read()),
+            session=contract.metadata.session.data,
             rig=rig,
-            task_logic=cast(AindPhysioHsfpTaskLogic, contract["task_input"].read()),
-            detector=detector_config(contract["camera_settings"].read()),
+            task_logic=contract.metadata.task.data,
+            detector=detector_config(contract.camera_settings.data),
             frame_rate=AindAcquisitionDataMapper._camera_frame_rate(contract, channels),
             lasers=AindAcquisitionDataMapper._read_lasers(contract, rig),
         )
 
     @staticmethod
-    def _read_lasers(contract, rig: AindPhysioHsfpRig) -> dict[int, dict[str, Any]]:
+    def _read_lasers(contract: HsfpDataset, rig: AindPhysioHsfpRig) -> dict[int, dict[str, Any]]:
         """The laser of each light source, from the rows of the Lasers software event (one row per reply of a laser
         or of its laser box), checked against the rig's serial numbers."""
-        stream = contract["SoftwareEvents"]["Lasers"]
+        stream = contract.software_events.lasers
         events = stream.read()
         if events.empty:
-            raise ValueError(f"No Lasers software event in {stream.reader_params.path}.")
+            raise ValueError(f"No Lasers software event in {stream.resolved_path}.")
         lasers: dict[int, dict[str, Any]] = {}
         for row in events["data"]:
             channel = int(row["channel"])
@@ -183,20 +183,20 @@ class AindAcquisitionDataMapper(DataMapper[acquisition.Acquisition]):
         return lasers
 
     @staticmethod
-    def _read_session_times(contract) -> tuple[datetime, datetime]:
+    def _read_session_times(contract: HsfpDataset) -> tuple[datetime, datetime]:
         """Start and end (UTC) of an epoch, from the StartSessionTime and EndSessionTime software events."""
         times = []
-        for name in ("StartSessionTime", "EndSessionTime"):
-            events = contract["SoftwareEvents"][name].read()
+        for stream in (contract.software_events.start_session_time, contract.software_events.end_session_time):
+            events = stream.read()
             if events.empty:
-                raise ValueError(f"No {name} software event in {contract['SoftwareEvents'][name].reader_params.path}.")
+                raise ValueError(f"No {stream.name} software event in {stream.resolved_path}.")
             times.append(pd.Timestamp(events["data"].iloc[0]).to_pydatetime())
         return times[0], times[1]
 
     @staticmethod
-    def _camera_frame_rate(contract, channels: list[int]) -> float:
+    def _camera_frame_rate(contract: HsfpDataset, channels: list[int]) -> float:
         """Observed camera frame rate (Hz), counting the frames of all channels on the camera clock."""
-        metadata = contract["frame_metadata"].read()
+        metadata = contract.frame_metadata.data
         missing = sorted(set(channels) - set(metadata["Channel"].astype(int)))
         if missing:
             raise ValueError(f"No frames recorded for channels {missing}.")

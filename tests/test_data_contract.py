@@ -1,23 +1,23 @@
-from aind_physiology_hsfp.data_contract import dataset
+from aind_physiology_hsfp.data_contract import dataset, render_dataset
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig
 
 
 def test_dataset_reads_epoch(session_root):
     epoch = next((session_root / "fib").glob("hsfp_*"))
     contract = dataset(epoch)
-    assert isinstance(contract["rig_input"].read(), AindPhysioHsfpRig)
-    assert contract["task_input"].read().task_parameters.measurements[0].fiber_number == 0
-    metadata = contract["frame_metadata"].read()
+    assert isinstance(contract.metadata.rig.data, AindPhysioHsfpRig)
+    assert contract.metadata.task.data.task_parameters.measurements[0].fiber_number == 0
+    metadata = contract.frame_metadata.data
     assert len(metadata) == 50
     assert sorted(metadata["Channel"].unique()) == [1, 2, 3, 4, 5]
-    start = contract["SoftwareEvents"]["StartSessionTime"].read()
+    start = contract.software_events.start_session_time.data
     assert start["name"].iloc[0] == "StartSessionTime"
 
 
 def test_software_events_are_jsonl(tmp_path):
     contract = dataset(tmp_path)
-    for stream in contract["SoftwareEvents"]:
-        assert str(stream.reader_params.path).endswith(".jsonl")
+    for stream in contract.software_events:
+        assert str(stream.resolved_path).endswith(".jsonl")
 
 
 def test_tiff_stack_reads_frames_across_chunks(tmp_path):
@@ -59,4 +59,25 @@ def test_contract_without_rig_uses_default_channels(tmp_path):
 
 def test_camera_settings(session_root):
     epoch = next((session_root / "fib").glob("hsfp_*"))
-    assert dataset(epoch)["camera_settings"].read()["source"] == "dcam_applied_readback"
+    assert dataset(epoch).camera_settings.data["source"] == "dcam_applied_readback"
+
+
+def test_explicit_channels_override_rig(session_root):
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    contract = dataset(epoch, channels=[7, 2])
+    assert [stream.name for stream in contract if stream.name.startswith("channel_")] == ["channel_7", "channel_2"]
+
+
+def test_optional_software_events_are_absent(session_root):
+    epoch = next((session_root / "fib").glob("hsfp_*"))
+    contract = dataset(epoch)
+    for stream in (contract.software_events.hardware_qa, contract.software_events.annotations):
+        assert stream.load().is_absent
+        assert not stream.has_error
+
+
+def test_render_dataset_includes_default_channels_and_metadata():
+    rendered = render_dataset()
+    assert "channel_5" in rendered
+    assert "rig_input.json" in rendered
+    assert "StartSessionTime.jsonl" in rendered

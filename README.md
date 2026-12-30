@@ -82,8 +82,13 @@ The layout is formalized as a [contraqctor](https://github.com/AllenNeuralDynami
 ```python
 from aind_physiology_hsfp.data_contract import dataset
 
-frames = dataset("path/to/hsfp_<datetime>")["channel_1"].read().get_frames([0, 1, 2])
+epoch = dataset("path/to/hsfp_<datetime>")
+frames = epoch["channel_1"].data.get_frames([0, 1, 2])
+rig = epoch.metadata.rig.data
+start = epoch.software_events.start_session_time.data
 ```
+
+Harp register tables use Contraqctor 0.7 conventions, including snake_case payload columns and a `message_type` column.
 
 ## 🔄 Regenerating schemas
 
