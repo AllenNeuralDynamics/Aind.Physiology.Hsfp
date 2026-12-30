@@ -44,7 +44,7 @@
                     <Name>Source1</Name>
                   </Expression>
                   <Expression xsi:type="Format">
-                    <Format>{0}/dark_frames/dark_frame.tiff</Format>
+                    <Format>{0}/dark_frames.tiff</Format>
                     <Selector>it</Selector>
                   </Expression>
                   <Expression xsi:type="SubscribeSubject">
