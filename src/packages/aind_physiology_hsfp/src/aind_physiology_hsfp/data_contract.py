@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from aind_behavior_services.session import Session
-from contraqctor.contract import Collection, Dataset, DynamicCollection, Metadata, MetadataFile, Reader, optional
+from contraqctor.contract import Collection, Dataset, DynamicCollection, Metadata, Reader, optional
 from contraqctor.contract.csv import Csv
 from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
@@ -17,11 +17,6 @@ from contraqctor.contract.render import to_html
 from aind_physiology_hsfp import __semver__
 from aind_physiology_hsfp.rig import AindPhysioHsfpRig
 from aind_physiology_hsfp.task_logic import AindPhysioHsfpTaskLogic
-
-CAMERA_SETTINGS = "camera_settings.json"
-"""Camera properties applied by the DCAM driver, relative to the epoch directory."""
-
-_DEFAULT_CHANNELS = (1, 2, 3, 4, 5)
 
 
 @dataclasses.dataclass
@@ -86,7 +81,7 @@ class HsfpTiffStacks(DynamicCollection[TiffStack]):
             epoch = self.parent
             if not isinstance(epoch, HsfpDataset):
                 raise ValueError("Rig-based channel selection requires a parent HSFP dataset.")
-            channels = _channels_from_rig(epoch.metadata.rig)
+            channels = tuple(epoch.metadata.rig.read().light_sources())
         return [
             TiffStack(
                 f"channel_{channel}",
@@ -168,7 +163,7 @@ class HsfpDataset(Dataset):
         "(ChannelFrameCounter), i.e. its index in the channel's TIFF stack.",
     )
     camera_settings = Json(
-        CAMERA_SETTINGS,
+        "camera_settings.json",
         encoding="utf-8-sig",
         description="Everything the camera applied, read from the camera when the session starts: its device "
         "strings (vendor, model, camera id, firmware, driver and DCAM-API versions, bus), every DCAM property "
@@ -189,18 +184,9 @@ class HsfpDataset(Dataset):
     channels = HsfpTiffStacks()
 
 
-def _channels_from_rig(rig: MetadataFile[AindPhysioHsfpRig]) -> tuple[int, ...]:
-    if rig.resolved_path.is_file():
-        return tuple(rig.read().light_sources())
-    return _DEFAULT_CHANNELS
-
-
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
-    """Return the cuTTLefish channels with a light source in the epoch's rig.
-
-    Fall back to channels 1 to 5 when the epoch has no rig input.
-    """
-    return list(_channels_from_rig(HsfpDataset(root).metadata.rig))
+    """Return the cuTTLefish channels with a light source in the epoch's rig."""
+    return list(HsfpDataset(root).metadata.rig.read().light_sources())
 
 
 def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None) -> HsfpDataset:
@@ -209,7 +195,7 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
     Args:
         root: Path to the epoch directory (``<session>/fib/hsfp_<datetime>``).
         channels: Acquired channels, i.e. the cuTTLefish channels with a light source. By default, they are read
-            from the epoch's rig input (see :func:`acquired_channels`).
+            from the epoch's rig input.
     """
     epoch = HsfpDataset(root, name="hsfp")
     if channels is not None:
@@ -218,8 +204,5 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
 
 
 def render_dataset() -> str:
-    """Render an example epoch contract without reading files."""
-    epoch = HsfpDataset(name="hsfp")
-    epoch.channels.channel_numbers = _DEFAULT_CHANNELS
-    epoch.channels.load()
-    return to_html(epoch.describe(check_presence=False))
+    """Render the epoch contract without reading files."""
+    return to_html(HsfpDataset(name="hsfp").describe(check_presence=False))

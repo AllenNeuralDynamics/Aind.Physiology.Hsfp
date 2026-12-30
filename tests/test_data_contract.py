@@ -29,7 +29,7 @@ def test_tiff_stack_reads_frames_across_chunks(tmp_path):
         with tifffile.TiffWriter(tmp_path / "channel_1" / f"frame_{chunk:04d}.tiff", bigtiff=True) as writer:
             for i in range(3):  # one page per frame, as written by the Bonsai TiffWriter
                 writer.write(np.full((4, 6), 10 * chunk + i, np.uint16), contiguous=False)
-    reader = dataset(tmp_path).channels["channel_1"].read()
+    reader = dataset(tmp_path, channels=[1]).channels["channel_1"].read()
     assert reader.number_of_frames == 6
     assert [int(frame[0, 0]) for frame in reader.get_frames([0, 2, 3, 5])] == [0, 2, 10, 12]
 
@@ -53,8 +53,11 @@ def test_channels_come_from_the_epoch_rig(tmp_path, make_epoch, session_start):
     assert {error.data_stream.name for error in epoch_channels.collect_errors()} == {"channel_2", "channel_5"}
 
 
-def test_contract_without_rig_uses_default_channels(tmp_path):
-    assert [stream.name for stream in dataset(tmp_path).channels] == [f"channel_{c}" for c in range(1, 6)]
+def test_channel_discovery_requires_rig_input(tmp_path):
+    channels = dataset(tmp_path).channels.load()
+    [error] = channels.collect_errors()
+    assert isinstance(error.exception, FileNotFoundError)
+    assert "rig_input.json" in str(error.exception)
 
 
 def test_camera_settings(session_root):
@@ -76,8 +79,8 @@ def test_optional_software_events_are_absent(session_root):
         assert not stream.has_error
 
 
-def test_render_dataset_includes_default_channels_and_metadata():
+def test_render_dataset_includes_channel_collection_and_metadata():
     rendered = render_dataset()
-    assert "ds.channels.channel_5" in rendered
+    assert "ds.channels" in rendered
     assert "rig_input.json" in rendered
     assert "StartSessionTime.jsonl" in rendered
