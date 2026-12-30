@@ -238,7 +238,17 @@ static class Program
         try { Synthetic(576, 7, true, output); }
         catch (InvalidOperationException e) when (e.Message.Contains("ambiguous or absent IO0")) { Console.WriteLine(e.Message); }
         var rig = Rig(576, 7);
+        string diagnostic = null;
+        var accepted = ValidateHsfpRigTiming.Check(Observable.Return(rig), m => diagnostic = m).Wait();
+        Require(accepted == rig && diagnostic == null, "equal width must pass the startup gate");
         rig.Timing.LightSourceOnDurationUs++;
+        bool published = false;
+        Exception rejection = null;
+        ValidateHsfpRigTiming.Check(Observable.Return(rig), m => diagnostic = m)
+            .Subscribe(_ => published = true, e => rejection = e);
+        Require(!published && rejection is ArgumentException &&
+            diagnostic == "Requested laser width 4033 µs exceeds maximum 4032 µs.",
+            "invalid rig must show both widths and stop before publication");
         try { CreateCuttlefishConfiguration.CreateMessages(rig); throw new Exception("accepted overlong pulse"); }
         catch (ArgumentException e) when (e.Message.Contains("4033 µs exceeds maximum 4032 µs")) { Console.WriteLine(e.Message); }
         if (args.Length == 1) Bench(args[0], Path.Combine(output, "recording2"));

@@ -36,7 +36,7 @@ public static class HsfpTriggerSchedule
         return 1e6 / rig.Timing.FramePeriodUs;
     }
 
-    static AindPhysiologyHsfp.TriggerTiming Validate(AindPhysiologyHsfp.AindPhysioHsfpRig rig)
+    internal static AindPhysiologyHsfp.TriggerTiming Validate(AindPhysiologyHsfp.AindPhysioHsfpRig rig)
     {
         if (rig == null) throw new ArgumentNullException("rig");
         if (HsfpChannels.Get(rig).Count == 0)
