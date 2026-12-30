@@ -168,7 +168,6 @@ class HsfpDataset(Dataset):
         rig_path="rig_input.json",
         task_path="task_input.json",
     )
-    metadata.rig.encoding = "utf-8-sig"
 
     frame_metadata = Csv(
         "frame_metadata.csv",
