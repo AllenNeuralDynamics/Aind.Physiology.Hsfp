@@ -227,10 +227,30 @@ static class Program
         }
     }
 
+    static void CheckCuttlefishPort()
+    {
+        var ports = new Subject<string>();
+        var attempts = new List<string>();
+        Exception reported = null;
+        using (OpenHsfpCuttlefish.Connect(ports, port =>
+        {
+            attempts.Add(port);
+            throw new ArgumentException("test serial error");
+        }).Subscribe(_ => { }, error => reported = error))
+        {
+            Require(attempts.Count == 0, "device opened before rig port arrived");
+            ports.OnNext("COM9");
+            Require(attempts.SequenceEqual(new[] { "COM9" }), "wrong cuTTLefish port");
+            Require(reported != null && reported.Message.Contains("cuTTLefish on COM9: test serial error")
+                && reported.InnerException is ArgumentException, "missing port-specific exception");
+        }
+    }
+
     static void Main(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string output = Path.Combine(Path.GetTempPath(), "hsfp-replay-" + Guid.NewGuid());
+        CheckCuttlefishPort();
         CheckCalibrationAndBoundary();
         CheckLiveOperator();
         Synthetic(6667, 1, false, Path.Combine(output, "single"));
