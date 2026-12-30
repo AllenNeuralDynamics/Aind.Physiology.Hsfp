@@ -395,7 +395,7 @@
           <rx:DueTime>PT0.5S</rx:DueTime>
         </Combinator>
       </Expression>
-      <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
+      <Expression xsi:type="IncludeWorkflow" Path="Extensions\ExperimentControl.bonsai" />
       <Expression xsi:type="GroupWorkflow">
         <Name>SimulateBackgroundCapture</Name>
         <Description>Exercise the launcher without issuing OBIS commands or saving dark frames.</Description>

@@ -11,14 +11,11 @@ using Bonsai;
 [Description("Writes an HSFP frame block as a TIFF and matching metadata CSV. Emits the saved frame count after both files close.")]
 public class HsfpWriter
 {
-    [Description("Path to the TIFF file. The metadata CSV uses the same base name with a _metadata suffix.")]
-    public string FileName { get; set; }
-
-    public IObservable<int> Process(IObservable<HsfpFrame> frames)
+    public IObservable<int> Process(IObservable<HsfpFrame> frames, IObservable<string> fileNames)
     {
-        return Observable.Create<int>(observer =>
+        return fileNames.FirstAsync().SelectMany(fileName => Observable.Create<int>(observer =>
         {
-            var tiffPath = Path.GetFullPath(FileName);
+            var tiffPath = Path.GetFullPath(fileName);
             var directory = Path.GetDirectoryName(tiffPath);
             var csvPath = Path.Combine(directory, Path.GetFileNameWithoutExtension(tiffPath) + "_metadata.csv");
             if (File.Exists(tiffPath)) throw new IOException("TIFF already exists: " + tiffPath);
@@ -48,6 +45,6 @@ public class HsfpWriter
                     })).Subscribe(observer);
             // Cancellation can arrive on the UI thread while a camera callback is writing.
             return Disposable.Create(() => { lock (gate) subscription.Dispose(); });
-        });
+        }));
     }
 }
