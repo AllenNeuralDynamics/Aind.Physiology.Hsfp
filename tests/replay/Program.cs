@@ -92,7 +92,7 @@ static class Program
         // The legacy recording predates isolated markers. Its finite train spans
         // both endpoints, ruling out a leading or trailing one-period slip.
         Require(Math.Abs(io.Last() - frames.Last().Timestamp - origin) < rig.Timing.FramePeriodUs * 0.3e-6, "end anchors");
-        foreach (double lead in new[] { 0.15, 0.10 })
+        foreach (double lead in rig.Timing.FramesPerLightSource == 1 ? new[] { 0.15, 0.10 } : new[] { 0.35, 0.30, 0.20 })
         {
             state.Edge(io[0] - lead, 1);
             state.Camera(new Frame { Timestamp = io[0] - lead - origin });
@@ -172,7 +172,7 @@ static class Program
 
     static void CheckCalibrationAndBoundary()
     {
-        var badClock = new HsfpFrameAlignment(Rig(576, 7));
+        var badClock = new HsfpFrameAlignment(Rig(576, 1));
         badClock.Edge(10, 1);
         badClock.Edge(10.05, 1);
         badClock.Camera(new Frame { Timestamp = 0 });
@@ -182,7 +182,7 @@ static class Program
         {
             Require(e.Message.Contains("DCAM minus IO0 576.0 us (limit < 172.8 us)"), "missing calibration evidence");
         }
-        var badSpacing = new HsfpFrameAlignment(Rig(576, 7));
+        var badSpacing = new HsfpFrameAlignment(Rig(576, 1));
         badSpacing.Edge(10, 1);
         badSpacing.Edge(10.1, 1);
         badSpacing.Camera(new Frame { Timestamp = 0 });
@@ -192,11 +192,69 @@ static class Program
         var boundary = new HsfpFrameAlignment(Rig(576, 7));
         boundary.Edge(10, 1);
         boundary.Edge(10.05, 1);
-        boundary.Edge(10.15, 1 | 2);
-        boundary.Edge(10.150032, 4);
-        boundary.Edge(10.150576, 1);
+        boundary.Edge(10.15, 1);
+        boundary.Edge(10.35, 1 | 2);
+        boundary.Edge(10.350032, 4);
+        boundary.Edge(10.350576, 1);
         try { boundary.Drain(); throw new Exception("accepted conflicting laser boundaries"); }
         catch (InvalidOperationException e) when (e.Message.Contains("ambiguous laser boundary")) { }
+    }
+
+    static void CheckFastStartupCommands()
+    {
+        using (var starts = new Subject<System.Reactive.Unit>())
+        using (var stops = new Subject<System.Reactive.Unit>())
+        using (var counters = new Subject<ulong>())
+        using (var third = new ManualResetEventSlim())
+        using (var pwm = new ManualResetEventSlim())
+        {
+            int rises = 0;
+            var generator = new StartHsfpSequence { Rig = Rig(576, 7) };
+            using (generator.Process(starts, stops, counters).Subscribe(command =>
+            {
+                if (command.Address == PinSet.Address && Interlocked.Increment(ref rises) == 3) third.Set();
+                if (command.Address == PwmState.Address && PwmState.GetPayload(command) == EnableFlag.Enabled) pwm.Set();
+            }))
+            {
+                starts.OnNext(System.Reactive.Unit.Default);
+                Require(third.Wait(2000), "missing third IO0 marker");
+                counters.OnNext(0);
+                Require(!pwm.Wait(300), "PWM started with only one camera timestamp");
+                counters.OnNext(1);
+                Require(pwm.Wait(1000) && rises == 3, "PWM did not start after clock markers");
+            }
+        }
+    }
+
+    static void CheckPrimedReadout()
+    {
+        // Rig observation: no frame on the first edge. Replay the measured
+        // 59.040 and 115.104 ms intervals with the third edge now laser-off.
+        var state = new HsfpFrameAlignment(Rig(576, 7));
+        double prime = 2226146.700064, second = 2226146.759104, third = 2226146.874208;
+        state.Edge(prime, 1);
+        state.Edge(second, 1);
+        state.Camera(new Frame { FrameCounter = 0, Timestamp = 0 });
+        state.Camera(new Frame { FrameCounter = 1, Timestamp = 0.11510896682739258 });
+        Require(state.Drain().Count == 0, "late marker leaked a frame");
+        state.Edge(third, 1);
+        Require(state.Drain().Count == 0, "priming frame routed to TIFF");
+        double t = third + 0.2;
+        state.Edge(t, 3);
+        state.Camera(new Frame { FrameCounter = 2, Timestamp = t - second });
+        state.Finish();
+        var output = state.Drain().Single();
+        Require(output.TriggerIndex == 0 && output.Slot == 0 && output.Seconds == t
+            && output.FrameCounter == 2, "first periodic exposure lost after priming");
+
+        var ambiguous = new HsfpFrameAlignment(Rig(576, 7));
+        ambiguous.Edge(10, 1);
+        ambiguous.Edge(10.05, 1);
+        ambiguous.Edge(10.10, 1);
+        ambiguous.Camera(new Frame { Timestamp = 0 });
+        ambiguous.Camera(new Frame { Timestamp = 0.05 });
+        try { ambiguous.Drain(); throw new Exception("accepted ambiguous marker pairs"); }
+        catch (InvalidOperationException e) when (e.Message.Contains("ambiguous clock calibration")) { }
     }
 
     static void CheckLiveOperator()
@@ -213,7 +271,7 @@ static class Program
             {
                 Action<double,int> edge = (t, mask) => harp.OnNext(
                     RisingEdgeEvents.FromPayload(t, MessageType.Event, (Pins)mask));
-                foreach (double t in new[] { 1.0, 1.05 })
+                foreach (double t in new[] { 1.0, 1.05, 1.15 })
                 {
                     camera.OnNext(new Frame { Timestamp = t });
                     edge(t + 8, 1);
@@ -221,13 +279,13 @@ static class Program
                 // First periodic trigger has no exposure. Both clocks are anchored by the pilots.
                 for (int i = 0; i < 7; i++)
                 {
-                    double t = 1.15 + i * 576e-6;
+                    double t = 1.35 + i * 576e-6;
                     if (i != 0) camera.OnNext(new Frame { FrameCounter = (ulong)i, Timestamp = t });
                     edge(t + 8, i == 0 ? 3 : 1);
                 }
                 stops.OnNext(System.Reactive.Unit.Default);
                 stops.OnCompleted();
-                harp.OnNext(PwmState.FromPayload(9.2, MessageType.Write, EnableFlag.Disabled));
+                harp.OnNext(PwmState.FromPayload(9.4, MessageType.Write, EnableFlag.Disabled));
                 harp.OnCompleted();
                 camera.OnCompleted();
                 Require(drained.Wait(3000), "stop drain timed out");
@@ -285,6 +343,8 @@ static class Program
         CheckCalibrationDropCount();
         CheckCuttlefishPort();
         CheckCalibrationAndBoundary();
+        CheckFastStartupCommands();
+        CheckPrimedReadout();
         CheckLiveOperator();
         Synthetic(6667, 1, false, Path.Combine(output, "single"));
         Synthetic(576, 7, false, Path.Combine(output, "seven"));

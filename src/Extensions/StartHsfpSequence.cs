@@ -27,14 +27,29 @@ public class StartHsfpSequence
                     PinClear.FromPayload(MessageType.Write, Pins.Pin0) }.ToObservable());
     }
 
-    public IObservable<HarpMessage> Process(IObservable<Unit> starts, IObservable<Unit> stops)
+    public IObservable<HarpMessage> Process(IObservable<Unit> starts, IObservable<Unit> stops,
+        IObservable<ulong> cameraCounters)
     {
         var start = starts.Select(_ =>
         {
             var spacing = MarkerSpacing(Rig.Timing.FramePeriodUs / 1e6);
-            return Marker(TimeSpan.FromMilliseconds(100)).Concat(Marker(spacing)).Concat(
-                Observable.Timer(spacing + spacing).Select(t =>
-                    PwmState.FromPayload(MessageType.Write, EnableFlag.Enabled)));
+            var markers = Marker(TimeSpan.FromMilliseconds(100)).Concat(Marker(spacing));
+            var guard = spacing + spacing;
+            var enable = PwmState.FromPayload(MessageType.Write, EnableFlag.Enabled);
+            if (Rig.Timing.FramesPerLightSource == 1)
+                return markers.Concat(Observable.Timer(guard).Select(t => enable));
+
+            // Synchronous readout may return its first frame on marker 2.
+            // Provide a third laser-off edge with a distinguishable interval.
+            markers = markers.Concat(Marker(spacing + spacing));
+            guard = guard + guard;
+            var twoFrames = cameraCounters.Skip(1).Take(1).Timeout(
+                TimeSpan.FromSeconds(3) + guard + guard,
+                Observable.Throw<ulong>(new InvalidOperationException(
+                    "HSFP startup: fewer than two calibration frames before periodic PWM.")));
+            return markers.Publish(sent => sent.Merge(sent.IgnoreElements()
+                .Concat(Observable.Timer(guard).Select(t => enable))
+                .Zip(twoFrames, (command, counter) => command)));
         });
         var stop = stops.Select(_ => new[] {
             PwmState.FromPayload(MessageType.Write, EnableFlag.Disabled),

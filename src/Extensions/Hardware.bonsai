@@ -100,7 +100,7 @@
             <Expression xsi:type="SubscribeSubject"><Name>CameraFrames</Name></Expression>
             <Expression xsi:type="Combinator"><Combinator xsi:type="p2:Frames" /></Expression>
             <Expression xsi:type="MemberSelector"><Selector>FrameCounter</Selector></Expression>
-            <Expression xsi:type="rx:PublishSubject"><Name>RawCameraCounters</Name></Expression>
+            <Expression xsi:type="MulticastSubject"><Name>RawCameraCounters</Name></Expression>
           </Nodes>
           <Edges>
             <Edge From="15" To="16" Label="Source1" />
@@ -293,6 +293,7 @@
             <Expression xsi:type="PropertyMapping">
               <PropertyMappings><Property Name="Rig" /></PropertyMappings>
             </Expression>
+            <Expression xsi:type="SubscribeSubject"><Name>RawCameraCounters</Name></Expression>
           </Nodes>
           <Edges>
             <Edge From="0" To="3" Label="Source1" />
@@ -311,7 +312,8 @@
             <Edge From="16" To="17" Label="Source1" />
             <Edge From="17" To="18" Label="Source1" />
             <Edge From="1" To="40" Label="Source1" />
-            <Edge From="40" To="21" Label="Source3" />
+            <Edge From="41" To="21" Label="Source3" />
+            <Edge From="40" To="21" Label="Source4" />
             <Edge From="19" To="21" Label="Source1" />
             <Edge From="20" To="21" Label="Source2" />
             <Edge From="21" To="22" Label="Source1" />

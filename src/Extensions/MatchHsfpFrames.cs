@@ -48,7 +48,7 @@ internal sealed class HsfpFrameAlignment
     const double BoundaryTolerance = 64.001e-6;
     const int MaxPending = 512;
     readonly double period, delay, markerSpacing;
-    readonly int length;
+    readonly int length, markerCount;
     readonly Dictionary<int, int> channels;
     readonly List<Frame> frames = new List<Frame>();
     readonly Queue<double> triggers = new Queue<double>();
@@ -75,6 +75,7 @@ internal sealed class HsfpFrameAlignment
         markerSpacing = StartHsfpSequence.MarkerSpacing(period).TotalSeconds;
         delay = rig.Timing.LightSourceDelayUs / 1e6;
         length = rig.Timing.FramesPerLightSource;
+        markerCount = length == 1 ? 2 : 3;
         channels = HsfpChannels.Get(rig).ToDictionary(c => c.Channel, c => c.Index);
     }
 
@@ -89,7 +90,7 @@ internal sealed class HsfpFrameAlignment
     {
         if (finished || !(f.Timestamp > lastCamera) || double.IsInfinity(f.Timestamp))
             throw Error("late, duplicate or non-monotone camera timestamp " + f.Timestamp);
-        if (!calibrated && frames.Count < 2)
+        if (!calibrated && frames.Count < markerCount)
             Console.WriteLine("HSFP preview/calibration input: camera counter {0}, DCAM {1:R} s, arrival +{2:F1} ms",
                 f.FrameCounter, f.Timestamp, startup.Elapsed.TotalMilliseconds);
         lastCamera = f.Timestamp;
@@ -100,7 +101,7 @@ internal sealed class HsfpFrameAlignment
     {
         if (finished || seconds < lastEdge) throw Error("late or out-of-order Harp edge");
         lastEdge = seconds;
-        if (markers.Count < 2)
+        if (markers.Count < markerCount)
         {
             if (pins != 1) throw Error("missing isolated IO0 clock marker");
             markers.Add(seconds);
@@ -112,7 +113,7 @@ internal sealed class HsfpFrameAlignment
         {
             if (!double.IsNaN(lastTrigger) && Math.Abs(seconds - lastTrigger - period) > BoundaryTolerance)
                 throw Error("missing or irregular IO0 edge");
-            if (double.IsNaN(lastTrigger) && seconds - markers[1] < markerSpacing * 1.5)
+            if (double.IsNaN(lastTrigger) && seconds - markers[markerCount - 1] < markerSpacing * (markerCount == 3 ? 3 : 1.5))
                 throw Error("periodic train overlaps clock calibration");
             if (double.IsNaN(lastTrigger))
                 Console.WriteLine("HSFP periodic IO0 start: {0:R} s, arrival +{1:F1} ms", seconds, startup.Elapsed.TotalMilliseconds);
@@ -153,12 +154,31 @@ internal sealed class HsfpFrameAlignment
 
     void Calibrate()
     {
-        if (markers.Count < 2 || frames.Count < 2) return;
-        var interval = markers[1] - markers[0];
-        var first = markers[0] - frames[0].Timestamp;
-        var second = markers[1] - frames[1].Timestamp;
+        if (markers.Count < markerCount || frames.Count < 2) return;
         var tolerance = Math.Min(0.001, period * 0.3);
-        bool spacingValid = interval >= markerSpacing * 0.5 && interval <= markerSpacing * 1.8;
+        int frame = 0;
+        double expectedInterval = markerSpacing;
+        if (markerCount == 3)
+        {
+            double a = markers[1] - markers[0], b = markers[2] - markers[1];
+            double cameraInterval = frames[1].Timestamp - frames[0].Timestamp;
+            bool firstPair = Math.Abs(cameraInterval - a) < tolerance;
+            bool lastPair = Math.Abs(cameraInterval - b) < tolerance;
+            if (a < markerSpacing * 0.5 || a > markerSpacing * 1.8 || b <= a + 2 * tolerance ||
+                firstPair == lastPair)
+                throw Error(string.Format(CultureInfo.InvariantCulture,
+                    "ambiguous clock calibration: IO0 intervals {0:F1}, {1:F1} us; DCAM {2:F1} us; limit {3:F1} us",
+                    a * 1e6, b * 1e6, cameraInterval * 1e6, tolerance * 1e6));
+            // In both cases the clock fit uses the final two laser-off edges.
+            // Consume frame 0 as a priming exposure only when it matches the first pair.
+            frame = firstPair ? 1 : 0;
+            if (frames.Count < frame + 2) return;
+            expectedInterval *= 2;
+        }
+        var interval = markers[markerCount - 1] - markers[markerCount - 2];
+        var first = markers[markerCount - 2] - frames[frame].Timestamp;
+        var second = markers[markerCount - 1] - frames[frame + 1].Timestamp;
+        bool spacingValid = interval >= expectedInterval * 0.5 && interval <= expectedInterval * 1.8;
         if (!spacingValid || Math.Abs(first - second) >= tolerance)
         {
             string detail = string.Format(CultureInfo.InvariantCulture,
@@ -166,17 +186,18 @@ internal sealed class HsfpFrameAlignment
                 "DCAM interval {4:F1} us (counters {5}, {6}); DCAM minus IO0 {7:F1} us (limit < {8:F1} us). " +
                 "First periodic IO0 received: {9}",
                 spacingValid ? "camera/IO0 intervals disagree" : "IO0 marker spacing outside startup window",
-                interval * 1e6, markerSpacing * 0.5e6, markerSpacing * 1.8e6,
-                (frames[1].Timestamp - frames[0].Timestamp) * 1e6, frames[0].FrameCounter, frames[1].FrameCounter,
+                interval * 1e6, expectedInterval * 0.5e6, expectedInterval * 1.8e6,
+                (frames[frame + 1].Timestamp - frames[frame].Timestamp) * 1e6, frames[frame].FrameCounter, frames[frame + 1].FrameCounter,
                 (first - second) * 1e6, tolerance * 1e6, double.IsNaN(lastTrigger) ? "no" : "yes");
             Console.Error.WriteLine("HSFP " + detail);
             throw Error(detail);
         }
         offset = (first + second) / 2;
-        lastAnchor = frames[1].Timestamp;
-        frames.RemoveRange(0, 2);
+        lastAnchor = frames[frame + 1].Timestamp;
+        frames.RemoveRange(0, frame + 2);
         calibrated = true;
-        Console.WriteLine("HSFP camera + {0:R} s = Harp; marker residual {1:F1} us", offset, (first-second)*1e6);
+        Console.WriteLine("HSFP camera + {0:R} s = Harp; marker residual {1:F1} us; {2} camera frames for {3} IO0 markers",
+            offset, (first - second) * 1e6, frame + 2, markerCount);
     }
 
     double Residual(int frame, int edge)
@@ -259,7 +280,7 @@ internal sealed class HsfpFrameAlignment
         }
         if (finished)
         {
-            if (!calibrated && triggerIndex == 0 && frames.Count <= 2) frames.Clear(); // cancelled during markers
+            if (!calibrated && triggerIndex == 0 && frames.Count <= markerCount) frames.Clear(); // cancelled during markers
             if (!calibrated && triggerIndex != 0) throw Error("clock calibration incomplete at stop");
             if (frames.Count != 0) throw Error("unmatched camera frame at stop");
             while (ready.Count > 0) Miss();
