@@ -58,6 +58,10 @@ public class HsfpLauncherVisualizer
     [Description("Whether the acquisition is running. Map it from the experiment state.")]
     public bool Recording { get { return recording; } set { recording = value; } }
 
+    private volatile string preparationStatus;
+    [Description("Current experiment preparation message from the operation workflow.")]
+    public string PreparationStatus { get { return preparationStatus; } set { preparationStatus = value; } }
+
     [XmlIgnore]
     [Description("The session. Set via PropertyMapping.")]
     public AindPhysiologyHsfp.Session Session { get; set; }
@@ -141,13 +145,15 @@ public class HsfpLauncherVisualizer
                 {
                     ImGui.BeginDisabled(stopped);
                     HsfpUi.PushButtonColor(HsfpUi.StopColor);
-                    if (ImGui.Button((stopped ? "Stopping..." : "Stop experiment") + "##HsfpStop", buttonSize))
+                    var stopText = stopped ? "Stopping..." : Recording ? "Stop experiment" : "Cancel start";
+                    if (ImGui.Button(stopText + "##HsfpStop", buttonSize))
                     {
                         stopped = true;
                         observer.OnNext(new HsfpLauncherCommand(HsfpLauncherCommandKind.EndExperiment, null));
                     }
                     HsfpUi.PopButtonColor();
                     ImGui.EndDisabled();
+                    if (!Recording && !stopped) ImGui.TextDisabled(PreparationStatus ?? "Preparing acquisition...");
                 }
 
                 if (ImGui.BeginTable("##HsfpSession", 2, ImGuiTableFlags.SizingStretchProp))

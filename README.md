@@ -70,6 +70,8 @@ Each acquisition is saved to `<data_directory>/<session_name>/fib/hsfp_<datetime
 | Path | Content |
 | ---- | ------- |
 | `channel_<N>/*.tiff` | Raw frames of channel N |
+| `dark_frames.tiff` | One TIFF stack with 200 background frames, in capture order |
+| `dark_frames_metadata.csv` | One row per TIFF page with `DarkFrameIndex`, `FrameCounter`, `Timestamp`, `Seconds` and `Channel` |
 | `frame_metadata.csv` | `FrameCounter`, `Timestamp`, `Seconds` and `Channel` of every frame |
 | `camera_*` | Applied camera properties, settings and parameters |
 | `Cuttlefish.harp/`, `HarpCommands/` | cuTTLefish events and commands |

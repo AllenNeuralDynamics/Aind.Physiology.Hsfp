@@ -265,6 +265,18 @@
             <Expression xsi:type="rx:BehaviorSubject" TypeArguments="p6:HsfpSpectrumRois">
               <rx:Name>SpectrumRois</rx:Name>
             </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>ArmExperimentLogging</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>DarkCaptureStarted</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
+              <rx:Name>DarkCaptureFinished</rx:Name>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="p6:HsfpLaserCommand">
+              <rx:Name>ManualLaserCommands</rx:Name>
+            </Expression>
           </Nodes>
           <Edges>
             <Edge From="4" To="5" Label="Source1" />
@@ -389,13 +401,55 @@
           <rx:DueTime>PT0.5S</rx:DueTime>
         </Combinator>
       </Expression>
-      <Expression xsi:type="IncludeWorkflow" Path="Extensions\OperationLogic.bonsai" />
+      <Expression xsi:type="IncludeWorkflow" Path="Extensions\ExperimentControl.bonsai" />
+      <Expression xsi:type="GroupWorkflow">
+        <Name>SimulateBackgroundCapture</Name>
+        <Description>Exercise the launcher without issuing OBIS commands or saving dark frames.</Description>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>StartLogging</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Delay">
+                <rx:DueTime>PT0.5S</rx:DueTime>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>EndExperiment</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:TakeUntil" />
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>ArmExperimentLogging</Name>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1" />
+            <Edge From="1" To="3" Label="Source1" />
+            <Edge From="3" To="4" Label="Source1" />
+            <Edge From="2" To="3" Label="Source2" />
+          </Edges>
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="SubscribeSubject">
+        <Name>StopLogging</Name>
+      </Expression>
+      <Expression xsi:type="Combinator">
+        <Combinator xsi:type="rx:Take">
+          <rx:Count>1</rx:Count>
+        </Combinator>
+      </Expression>
+      <Expression xsi:type="WorkflowOutput" />
     </Nodes>
     <Edges>
       <Edge From="0" To="1" Label="Source1" />
       <Edge From="6" To="7" Label="Source1" />
       <Edge From="7" To="8" Label="Source1" />
       <Edge From="8" To="9" Label="Source1" />
+      <Edge From="12" To="13" Label="Source1" />
+      <Edge From="13" To="14" Label="Source1" />
     </Edges>
   </Workflow>
 </WorkflowBuilder>

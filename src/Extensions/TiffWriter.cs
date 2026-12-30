@@ -63,7 +63,7 @@ public class TiffWriter
             });
     }
 
-    private class TiffStackWriter : IDisposable
+    internal class TiffStackWriter : IDisposable
     {
         private Tiff tiffStack;
         private int currentFrameIdx;
