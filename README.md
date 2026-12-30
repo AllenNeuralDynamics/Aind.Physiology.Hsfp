@@ -96,7 +96,7 @@ uv run hsfp regenerate
 
 ## 📚 Documentation
 
-The [HSFP documentation website](https://allenneuraldynamics.github.io/Aind.Physiology.Hsfp/) covers acquisition, the configuration models, JSON schemas, and the data contract. To preview the site locally:
+The [HSFP documentation website](https://allenneuraldynamics.github.io/Aind.Physiology.Hsfp/) covers the configuration models, JSON schemas, and the data contract. To preview the site locally:
 
 ```powershell
 uv sync --locked --group docs
@@ -119,6 +119,7 @@ uv run ruff check .
 uv run hsfp -h
 ```
 
+<!-- exclude-from-docs -->
 ## 🌉 Mapping to aind-data-schema
 
 ```powershell
@@ -126,3 +127,4 @@ uv run hsfp-data-mapper --data-path "path/to/session" --instrument-path "path/to
 ```
 
 Writes `acquisition_fib.json` into the session directory. The instrument metadata is optional: when given, each laser is named after the instrument component with its serial number, and laser powers missing from the rig come from its calibrations. Wavelengths and laser settings come from the `Lasers` software event. See the [data mapper README](./src/packages/aind_physiology_hsfp_data_mappers/README.md).
+<!-- /exclude-from-docs -->

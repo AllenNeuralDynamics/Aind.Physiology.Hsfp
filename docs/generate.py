@@ -1,5 +1,6 @@
 """Generate the README homepage, schema downloads, and data contract visualization."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -12,6 +13,7 @@ REPO_URL = "https://github.com/AllenNeuralDynamics/Aind.Physiology.Hsfp/blob/mai
 
 def main() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = re.sub(r"(?ms)^<!-- exclude-from-docs -->\n.*?^<!-- /exclude-from-docs -->\n?", "", readme)
     readme = readme.replace("](LICENSE)", f"]({REPO_URL}/LICENSE)").replace("](./src/", f"]({REPO_URL}/src/")
     (DOCS / "index.md").write_text(readme, encoding="utf-8")
 
@@ -19,7 +21,8 @@ def main() -> None:
 
     assets = DOCS / "assets"
     assets.mkdir(exist_ok=True)
-    (assets / "dataset.html").write_text(render_dataset(), encoding="utf-8")
+    fragment = f'<div class="dataset-tree">\n{render_dataset()}\n</div>\n'
+    (assets / "dataset.html").write_text(fragment, encoding="utf-8")
 
 
 if __name__ == "__main__":

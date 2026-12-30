@@ -1,6 +1,5 @@
 nav:
   - Home: index.md
-  - Acquisition: acquisition.md
   - API:
     - Overview: api/index.md
     - Session: api/session.md

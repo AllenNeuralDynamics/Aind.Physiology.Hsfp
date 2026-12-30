@@ -182,6 +182,7 @@ class HsfpDataset(Dataset):
         session_path="session_input.json",
         rig_path="rig_input.json",
         task_path="task_input.json",
+        description="Session, rig, and task configuration saved with the epoch.",
     )
 
     frame_metadata = Csv(
