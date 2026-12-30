@@ -56,6 +56,7 @@ public class HsfpCameraCapture : C13440
                     if (opened) return;
                     opened = true;
                     HsfpCameraSettings.SetOpenCamera(this);
+                    HsfpCameraSettings.ReportStartup(this);
                 })
                 .Finally(() => HsfpCameraSettings.ClearOpenCamera(this));
         }).Publish().RefCount();

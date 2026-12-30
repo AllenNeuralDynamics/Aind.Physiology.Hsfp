@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Globalization;
+using System.Xml.Linq;
 using System.Linq;
 using System.Reactive.Linq;
 
@@ -18,6 +20,37 @@ static class HsfpCameraSettings
     public static void SetOpenCamera(HsfpCameraCapture camera)
     {
         lock (Gate) openCamera = camera;
+    }
+
+    // Sample the acquisition-sensitive properties on the first delivered frame, while the handle is open.
+    public static void ReportStartup(HsfpCameraCapture camera)
+    {
+        try
+        {
+            var path = Path.GetFullPath(camera.SettingsPath);
+            var xml = XDocument.Load(path);
+            var requested = xml.Descendants("Setting").ToLookup(e => (string)e.Attribute("ID"));
+            var names = new HashSet<string> { "TRIGGER SOURCE", "TRIGGER MODE", "TRIGGER ACTIVE", "TRIGGER POLARITY",
+                "TRIGGER CONNECTOR", "TRIGGER GLOBAL EXPOSURE", "EXPOSURE TIME", "READOUT SPEED", "BINNING",
+                "SUBARRAY MODE", "SUBARRAY HPOS", "SUBARRAY HSIZE", "SUBARRAY VPOS", "SUBARRAY VSIZE",
+                "TIMING MIN TRIGGER INTERVAL", "IMAGE WIDTH", "IMAGE HEIGHT" };
+            var readings = new List<string>();
+            foreach (var prop in camera.CameraProps)
+            {
+                var name = prop.getname();
+                if (!names.Contains(name)) continue;
+                var entry = requested[prop.m_idProp.getidprop().ToString(CultureInfo.InvariantCulture)].LastOrDefault();
+                var expected = entry == null ? "-" : (string)entry.Attribute("Value");
+                double value = 0;
+                var actual = prop.getvalue(ref value) ? value.ToString("R", CultureInfo.InvariantCulture) : "read failed";
+                readings.Add(name + "=" + expected + "/" + actual);
+            }
+            Console.WriteLine("HSFP DCAM startup (XML/actual) {0}: {1}", path, string.Join(", ", readings));
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("HSFP DCAM startup readback failed for {0}: {1}", camera.SettingsPath, error.Message);
+        }
     }
 
     public static void ClearOpenCamera(HsfpCameraCapture camera)
