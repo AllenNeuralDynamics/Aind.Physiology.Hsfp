@@ -15,6 +15,8 @@ rig = epoch.metadata.rig.data
 start = epoch.software_events.start_session_time.data
 ```
 
+`dataset()` selects the contract from the version in that epoch's `Logs/task_input.json`. Pass `version=` to select a registered contract explicitly.
+
 Expand a stream in the tree to see its Python access expression and relative path. The channel collection reads the epoch's `Logs/rig_input.json` to find the required TIFF stacks. The stacks are grouped under `epoch.channels` in Python and live in `channel_<N>/` directories directly under the epoch directory. `ChannelFrameCounter` in `frame_metadata.csv` gives the zero-based position of a frame in its channel's TIFF stack.
 
 <iframe class="dataset-tree" title="HSFP dataset streams" src="assets/dataset.html" loading="lazy"></iframe>
