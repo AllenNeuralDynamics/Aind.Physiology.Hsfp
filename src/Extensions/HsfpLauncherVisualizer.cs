@@ -45,7 +45,7 @@ public class HsfpLauncherCommand
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Renders the acquisition panel: Start / Stop button, session details and a note box. Enables Start after the first camera frame and asks for confirmation if the cuTTLefish is not synchronized with the Harp clock. Emits a HsfpLauncherCommand per press or sent note (split with HsfpLauncherCommandOfKind). Source1 = Frame subject.")]
+[Description("Renders the acquisition panel: Start / Stop button, session details and a note box. Takes UI frames paired with current camera readiness. Asks for confirmation if the cuTTLefish is not synchronized with the Harp clock. Emits a HsfpLauncherCommand per press or sent note.")]
 public class HsfpLauncherVisualizer
 {
     const int MaxNoteLength = 4096;
@@ -57,10 +57,6 @@ public class HsfpLauncherVisualizer
     private volatile bool recording;
     [Description("Whether the acquisition is running. Map it from the experiment state.")]
     public bool Recording { get { return recording; } set { recording = value; } }
-
-    private volatile bool cameraReady;
-    [Description("Whether the camera has delivered a frame and its settings can be read. Map it from CameraFrames.")]
-    public bool CameraReady { get { return cameraReady; } set { cameraReady = value; } }
 
     [XmlIgnore]
     [Description("The session. Set via PropertyMapping.")]
@@ -91,7 +87,7 @@ public class HsfpLauncherVisualizer
         public string Text;
     }
 
-    public IObservable<HsfpLauncherCommand> Process<TTickSource>(IObservable<TTickSource> frames)
+    public IObservable<HsfpLauncherCommand> Process<TTick>(IObservable<Tuple<TTick, bool>> frames)
     {
         return Observable.Create<HsfpLauncherCommand>(observer =>
         {
@@ -101,16 +97,17 @@ public class HsfpLauncherVisualizer
             var started = false;
             var stopped = false;
 
-            return frames.Subscribe(_ =>
+            return frames.Subscribe(tick =>
             {
                 HsfpStyle.Apply();
                 if (!Visible) return;
 
+                var ready = tick.Item2;
                 var avail = ImGui.GetContentRegionAvail();
                 var buttonSize = new Vector2(avail.X, Math.Max(ImGui.GetFrameHeight() * 1.8f, HsfpDpi.Px(44f)));
                 if (!Recording && !started)
                 {
-                    ImGui.BeginDisabled(!CameraReady);
+                    ImGui.BeginDisabled(!ready);
                     HsfpUi.PushButtonColor(HsfpUi.StartColor);
                     if (ImGui.Button("Start experiment##HsfpStart", buttonSize))
                     {
@@ -128,9 +125,9 @@ public class HsfpLauncherVisualizer
                     }
                     HsfpUi.PopButtonColor();
                     ImGui.EndDisabled();
-                    if (!CameraReady) ImGui.TextDisabled("Waiting for the first camera frame...");
+                    if (!ready) ImGui.TextDisabled("Waiting for the first camera frame...");
                     string overridden;
-                    if (DrawSyncConfirm(out overridden))
+                    if (ready && DrawSyncConfirm(out overridden))
                     {
                         started = true;
                         if (overridden != null)

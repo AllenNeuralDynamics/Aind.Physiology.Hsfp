@@ -27,7 +27,7 @@ class Latest<T> where T : class
 
 [Combinator]
 [WorkflowElementCategory(ElementCategory.Combinator)]
-[Description("Renders the operation control panel: Pause / Resume acquisition and all-lasers toggles, and the acquisition health tiles: camera rate, dropped frames, channel sequence errors and frames received. Emits a HsfpLauncherCommand per press. Source1 = Frame subject; Source2 = HsfpHealth.")]
+[Description("Renders the operation control panel: Pause / Resume acquisition, all-lasers On and Off commands, and the acquisition health tiles. Emits a HsfpLauncherCommand per press. Source1 = Frame subject; Source2 = HsfpHealth.")]
 public class HsfpHealthVisualizer
 {
     private bool visible = true;
@@ -81,7 +81,6 @@ public class HsfpHealthVisualizer
             var healthSub = latest.Track(health, observer.OnError);
             var wasRecording = false;
             var ended = false;
-            var lasersOn = true;
             var frameSub = frames.Subscribe(tick =>
             {
                 HsfpStyle.Apply();
@@ -91,7 +90,7 @@ public class HsfpHealthVisualizer
                 // Locked from the start request until the session has ended: a session always runs the acquisition.
                 var sessionActive = recordingNow || (StartRequested && !ended);
                 if (!Visible) return;
-                var command = DrawControl(sessionActive, ref lasersOn);
+                var command = DrawControl(sessionActive);
                 if (command.HasValue) observer.OnNext(new HsfpLauncherCommand(command.Value, null));
                 Draw(latest.Value);
             }, observer.OnError, observer.OnCompleted);
@@ -100,7 +99,7 @@ public class HsfpHealthVisualizer
     }
 
     /// <summary>The operation controls. Returns the command of a press, if any.</summary>
-    HsfpLauncherCommandKind? DrawControl(bool sessionActive, ref bool lasersOn)
+    HsfpLauncherCommandKind? DrawControl(bool sessionActive)
     {
         HsfpLauncherCommandKind? command = null;
         HsfpUi.SectionHeader("Operation control");
@@ -123,12 +122,12 @@ public class HsfpHealthVisualizer
                 ? "Stop the cuTTLefish: no camera triggers and no light source pulses."
                 : "Restart the cuTTLefish: the camera and light sources run again.");
         ImGui.TextColored(running ? HsfpUi.Good : HsfpUi.Warning, running ? "Camera and light sources running" : "Camera and light sources paused");
-        ImGui.BeginDisabled(Lasers == null || Lasers.Length == 0);
-        if (ImGui.Button((lasersOn ? "Turn all lasers off" : "Turn all lasers on") + "##HsfpAllLasers", size))
-        {
-            lasersOn = !lasersOn;
-            command = lasersOn ? HsfpLauncherCommandKind.LasersOn : HsfpLauncherCommandKind.LasersOff;
-        }
+        var found = Lasers;
+        ImGui.BeginDisabled(found == null || found.Length == 0);
+        var laserButtonSize = new Vector2((avail.X - HsfpDpi.ItemSpacing.X) / 2f, size.Y);
+        if (ImGui.Button("Turn all lasers on", laserButtonSize)) command = HsfpLauncherCommandKind.LasersOn;
+        ImGui.SameLine();
+        if (ImGui.Button("Turn all lasers off", laserButtonSize)) command = HsfpLauncherCommandKind.LasersOff;
         ImGui.EndDisabled();
         ImGui.Spacing();
         return command;

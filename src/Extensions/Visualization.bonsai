@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <WorkflowBuilder Version="2.9.0"
                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xmlns:sys="clr-namespace:System;assembly=mscorlib"
                  xmlns:rx="clr-namespace:Bonsai.Reactive;assembly=Bonsai.Core"
                  xmlns:imvizui="clr-namespace:Bonsai.ImGui.Visualizers;assembly=Bonsai.ImGui.Visualizers.Design"
                  xmlns:p1="clr-namespace:;assembly=Extensions"
@@ -151,16 +152,19 @@
                       <Value>true</Value>
                     </Combinator>
                   </Expression>
-                  <Expression xsi:type="PropertyMapping">
-                    <PropertyMappings>
-                      <Property Name="CameraReady" />
-                    </PropertyMappings>
+                  <Expression xsi:type="rx:Prepend">
+                    <Operand xsi:type="WorkflowProperty" TypeArguments="sys:Boolean">
+                      <Value>false</Value>
+                    </Operand>
+                  </Expression>
+                  <Expression xsi:type="Combinator">
+                    <Combinator xsi:type="rx:WithLatestFrom" />
                   </Expression>
                 </Nodes>
                 <Edges>
                   <Edge From="0" To="1" Label="Source1" />
                   <Edge From="1" To="2" Label="Source1" />
-                  <Edge From="3" To="14" Label="Source1" />
+                  <Edge From="3" To="38" Label="Source1" />
                   <Edge From="4" To="5" Label="Source1" />
                   <Edge From="5" To="14" Label="Source2" />
                   <Edge From="6" To="7" Label="Source1" />
@@ -189,7 +193,8 @@
                   <Edge From="34" To="35" Label="Source1" />
                   <Edge From="35" To="36" Label="Source1" />
                   <Edge From="36" To="37" Label="Source1" />
-                  <Edge From="37" To="14" Label="Source7" />
+                  <Edge From="37" To="38" Label="Source2" />
+                  <Edge From="38" To="14" Label="Source1" />
                 </Edges>
               </Workflow>
             </Expression>
