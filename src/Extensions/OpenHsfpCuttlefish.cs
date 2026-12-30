@@ -17,7 +17,29 @@ public class OpenHsfpCuttlefish
             VisualIndicators = LedState.On,
             Heartbeat = EnableFlag.Enabled,
             IgnoreErrors = true
-        }.Generate(commands));
+        }.Generate(commands).Do(ReportPwmStatus));
+    }
+
+    static void ReportPwmStatus(HarpMessage message)
+    {
+        if (message.Error)
+        {
+            Console.Error.WriteLine("HSFP cuTTLefish error reply: {0}", message);
+            return;
+        }
+        if (message.Address == AllenNeuralDynamics.Cuttlefish.ScheduleStatus.Address &&
+            message.MessageType == MessageType.Event)
+        {
+            var status = AllenNeuralDynamics.Cuttlefish.ScheduleStatus.GetTimestampedPayload(message);
+            Console.WriteLine("HSFP cuTTLefish ScheduleStatus={0} at Harp {1:R} s{2}",
+                status.Value, status.Seconds, status.Value == 1 ? " (missed deadline; PWM schedule aborted)" : "");
+        }
+        else if (message.Address == AllenNeuralDynamics.Cuttlefish.PwmState.Address &&
+            (message.MessageType == MessageType.Event || message.MessageType == MessageType.Write))
+        {
+            Console.WriteLine("HSFP cuTTLefish PWM {0}: {1} ({2})", message.MessageType,
+                AllenNeuralDynamics.Cuttlefish.PwmState.GetPayload(message), message);
+        }
     }
 
     internal static IObservable<HarpMessage> Connect(IObservable<string> ports,
