@@ -271,7 +271,7 @@
             <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
               <rx:Name>PrepareBackgroundCapture</rx:Name>
             </Expression>
-            <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Notification(p2:Unit)">
+            <Expression xsi:type="rx:PublishSubject" TypeArguments="sys:Int32">
               <rx:Name>BackgroundCaptureResult</rx:Name>
             </Expression>
             <Expression xsi:type="rx:PublishSubject" TypeArguments="p2:Unit">
