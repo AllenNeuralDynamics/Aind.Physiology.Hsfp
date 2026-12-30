@@ -29,7 +29,10 @@ def test_tiff_stack_reads_frames_across_chunks(tmp_path):
         with tifffile.TiffWriter(tmp_path / "channel_1" / f"frame_{chunk:04d}.tiff", bigtiff=True) as writer:
             for i in range(3):  # one page per frame, as written by the Bonsai TiffWriter
                 writer.write(np.full((4, 6), 10 * chunk + i, np.uint16), contiguous=False)
-    reader = dataset(tmp_path)["channel_1"].read()
+    epoch = dataset(tmp_path)
+    stack = epoch.channels["channel_1"]
+    assert epoch["channel_1"] is stack
+    reader = stack.read()
     assert reader.number_of_frames == 6
     assert [int(frame[0, 0]) for frame in reader.get_frames([0, 2, 3, 5])] == [0, 2, 10, 12]
 
@@ -48,13 +51,13 @@ def test_channels_come_from_the_epoch_rig(tmp_path, make_epoch, session_start):
         channel_5=LightSource(serial_number="466789"),
     )
     epoch = make_epoch(tmp_path, session_start, rig=rig)
-    names = [stream.name for stream in dataset(epoch)]
-    assert [name for name in names if name.startswith("channel_")] == ["channel_2", "channel_5"]
+    epoch_channels = dataset(epoch).channels.load_all()
+    assert [stream.name for stream in epoch_channels] == ["channel_2", "channel_5"]
+    assert {error.data_stream.name for error in epoch_channels.collect_errors()} == {"channel_2", "channel_5"}
 
 
 def test_contract_without_rig_uses_default_channels(tmp_path):
-    names = [stream.name for stream in dataset(tmp_path)]
-    assert [name for name in names if name.startswith("channel_")] == [f"channel_{c}" for c in range(1, 6)]
+    assert [stream.name for stream in dataset(tmp_path).channels] == [f"channel_{c}" for c in range(1, 6)]
 
 
 def test_camera_settings(session_root):
@@ -65,7 +68,7 @@ def test_camera_settings(session_root):
 def test_explicit_channels_override_rig(session_root):
     epoch = next((session_root / "fib").glob("hsfp_*"))
     contract = dataset(epoch, channels=[7, 2])
-    assert [stream.name for stream in contract if stream.name.startswith("channel_")] == ["channel_7", "channel_2"]
+    assert [stream.name for stream in contract.channels] == ["channel_7", "channel_2"]
 
 
 def test_optional_software_events_are_absent(session_root):
@@ -78,6 +81,6 @@ def test_optional_software_events_are_absent(session_root):
 
 def test_render_dataset_includes_default_channels_and_metadata():
     rendered = render_dataset()
-    assert "channel_5" in rendered
+    assert "ds.channels.channel_5" in rendered
     assert "rig_input.json" in rendered
     assert "StartSessionTime.jsonl" in rendered

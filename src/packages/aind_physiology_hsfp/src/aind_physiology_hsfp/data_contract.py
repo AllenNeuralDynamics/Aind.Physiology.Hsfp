@@ -5,11 +5,20 @@ import functools
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Self
+from typing import Any
 
 import numpy as np
 from aind_behavior_services.session import Session
-from contraqctor.contract import Collection, Dataset, Metadata, Reader, optional
+from contraqctor.contract import (
+    Collection,
+    Dataset,
+    DataStream,
+    DynamicCollection,
+    Metadata,
+    MetadataFile,
+    Reader,
+    optional,
+)
 from contraqctor.contract.csv import Csv
 from contraqctor.contract.harp import HarpDevice
 from contraqctor.contract.json import Json, SoftwareEvents
@@ -76,6 +85,28 @@ class TiffStack(Reader[TiffStackReader]):
         return TiffStackReader(files=files)
 
 
+class HsfpTiffStacks(DynamicCollection[TiffStack]):
+    """One required TIFF stack per cuTTLefish channel configured in the epoch's rig."""
+
+    channel_numbers: tuple[int, ...] | None = None
+
+    def _read(self) -> list[TiffStack]:
+        channels = self.channel_numbers
+        if channels is None:
+            epoch = self.parent
+            if not isinstance(epoch, HsfpDataset):
+                raise ValueError("Rig-based channel selection requires a parent HSFP dataset.")
+            channels = _channels_from_rig(epoch.metadata.rig)
+        return [
+            TiffStack(
+                f"channel_{channel}",
+                name=f"channel_{channel}",
+                description=f"Raw frames acquired while cuTTLefish channel {channel} is on.",
+            )
+            for channel in dict.fromkeys(channels)
+        ]
+
+
 class HsfpSoftwareEvents(Collection):
     """Workflow events with timestamps too imprecise to align to physiology data."""
 
@@ -124,7 +155,7 @@ class HsfpSoftwareEvents(Collection):
 
 
 class HsfpDataset(Dataset):
-    """Streams common to all HSFP epochs. Open an epoch with :func:`dataset` to include its channel stacks."""
+    """One HSFP acquisition epoch and its metadata, TIFF stacks and acquisition logs."""
 
     version = __semver__
 
@@ -166,19 +197,19 @@ class HsfpDataset(Dataset):
         description="Commands sent to the cuTTLefish board, including the PWM settings of each channel.",
     )
     software_events = HsfpSoftwareEvents("SoftwareEvents", name="SoftwareEvents")
+    channels = HsfpTiffStacks()
 
-    @classmethod
-    def _for_channels(cls, root: str | os.PathLike[str] | None, channels: Sequence[int]) -> Self:
-        """Build the contract with one required TIFF stream per configured channel."""
-        streams = {
-            f"channel_{channel}": TiffStack(
-                f"channel_{channel}",
-                description=f"Raw frames acquired while the light source on cuTTLefish channel {channel} is on.",
-            )
-            for channel in channels
-        }
-        # Contraqctor binds streams from class attributes when the dataset is instantiated.
-        return type("HsfpEpoch", (cls,), streams)(root, name="hsfp")
+    def __getitem__(self, name: str) -> DataStream[Any]:
+        """Look up a stream, including legacy top-level channel keys."""
+        if name.startswith("channel_"):
+            return self.channels[name]
+        return super().__getitem__(name)
+
+
+def _channels_from_rig(rig: MetadataFile[AindPhysioHsfpRig]) -> tuple[int, ...]:
+    if rig.resolved_path.is_file():
+        return tuple(rig.read().light_sources())
+    return _DEFAULT_CHANNELS
 
 
 def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
@@ -186,10 +217,7 @@ def acquired_channels(root: str | os.PathLike[str]) -> list[int]:
 
     Fall back to channels 1 to 5 when the epoch has no rig input.
     """
-    rig = HsfpDataset(root).metadata.rig
-    if rig.resolved_path.is_file():
-        return list(rig.read().light_sources())
-    return list(_DEFAULT_CHANNELS)
+    return list(_channels_from_rig(HsfpDataset(root).metadata.rig))
 
 
 def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None) -> HsfpDataset:
@@ -200,11 +228,15 @@ def dataset(root: str | os.PathLike[str], channels: Sequence[int] | None = None)
         channels: Acquired channels, i.e. the cuTTLefish channels with a light source. By default, they are read
             from the epoch's rig input (see :func:`acquired_channels`).
     """
-    if channels is None:
-        channels = acquired_channels(root)
-    return HsfpDataset._for_channels(root, channels)
+    epoch = HsfpDataset(root, name="hsfp")
+    if channels is not None:
+        epoch.channels.channel_numbers = tuple(channels)
+    return epoch
 
 
 def render_dataset() -> str:
     """Render an example epoch contract without reading files."""
-    return to_html(HsfpDataset._for_channels(None, _DEFAULT_CHANNELS).describe(check_presence=False))
+    epoch = HsfpDataset(name="hsfp")
+    epoch.channels.channel_numbers = _DEFAULT_CHANNELS
+    epoch.channels.load()
+    return to_html(epoch.describe(check_presence=False))

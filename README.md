@@ -83,7 +83,7 @@ The layout is formalized as a [contraqctor](https://github.com/AllenNeuralDynami
 from aind_physiology_hsfp.data_contract import dataset
 
 epoch = dataset("path/to/hsfp_<datetime>")
-frames = epoch["channel_1"].data.get_frames([0, 1, 2])
+frames = epoch.channels["channel_1"].data.get_frames([0, 1, 2])
 rig = epoch.metadata.rig.data
 start = epoch.software_events.start_session_time.data
 ```
