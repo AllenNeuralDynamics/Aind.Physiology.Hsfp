@@ -194,10 +194,17 @@ public class HsfpRoiManagerVisualizer
             HsfpSpectrumRois spectrumSettings = null;
             var saveSpectrum = false;
 
+            var receivedPreview = false;
             var imageSub = images.Where(frame => !frame.IsTransitionFrame).Subscribe(frame =>
             {
                 lock (imageLock)
                 {
+                    if (!receivedPreview)
+                    {
+                        receivedPreview = true;
+                        Console.WriteLine("HSFP first preview image: camera counter {0}, channel {1}, slot {2}",
+                            frame.FrameCounter, frame.Channel, frame.Slot);
+                    }
                     latestImages[frame.Index] = frame.Image;
                     dirty.Add(frame.Index);
                 }

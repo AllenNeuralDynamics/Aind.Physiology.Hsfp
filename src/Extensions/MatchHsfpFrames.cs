@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Threading;
 using System.Xml.Serialization;
 using AllenNeuralDynamics.Cuttlefish;
 using AllenNeuralDynamics.HamamatsuCamera.Models;
@@ -36,8 +37,13 @@ public class MatchHsfpFrames
                     if (!stopped) throw new InvalidOperationException("HSFP stop: missing PWM-off acknowledgement before logger closure.");
                     state.Finish();
                 }));
-            return edges.Merge(frames.Select(f => (Action)(() => state.Camera(f)))).Merge(ack).Merge(finish)
+            var aligned = edges.Merge(frames.Select(f => (Action)(() => state.Camera(f)))).Merge(ack).Merge(finish)
                 .SelectMany(update => { update(); return state.Drain(); });
+            // An independent timer can report even when both input streams go quiet.
+            return Observable.Using(
+                () => Observable.Interval(TimeSpan.FromSeconds(1)).Take(3)
+                    .Subscribe(t => state.ReportStartup(t + 1)),
+                timer => aligned);
         });
     }
 }
@@ -61,6 +67,14 @@ internal sealed class HsfpFrameAlignment
     bool calibrated, finished;
     int channel, slot;
     long triggerIndex;
+
+    int periodicEdges, rawFrames, matchedFrames;
+
+    public void ReportStartup(long second)
+    {
+        Console.WriteLine("HSFP startup +{0}s: periodic IO0={1}, raw camera frames (including markers)={2}, matched frames={3}",
+            second, Volatile.Read(ref periodicEdges), Volatile.Read(ref rawFrames), Volatile.Read(ref matchedFrames));
+    }
 
     struct Trigger
     {
@@ -93,6 +107,7 @@ internal sealed class HsfpFrameAlignment
         if (!calibrated && frames.Count < markerCount)
             Console.WriteLine("HSFP preview/calibration input: camera counter {0}, DCAM {1:R} s, arrival +{2:F1} ms",
                 f.FrameCounter, f.Timestamp, startup.Elapsed.TotalMilliseconds);
+        Interlocked.Increment(ref rawFrames);
         lastCamera = f.Timestamp;
         frames.Add(f);
     }
@@ -117,6 +132,7 @@ internal sealed class HsfpFrameAlignment
                 throw Error("periodic train overlaps clock calibration");
             if (double.IsNaN(lastTrigger))
                 Console.WriteLine("HSFP periodic IO0 start: {0:R} s, arrival +{1:F1} ms", seconds, startup.Elapsed.TotalMilliseconds);
+            Interlocked.Increment(ref periodicEdges);
             lastTrigger = seconds;
             triggers.Enqueue(seconds);
         }
@@ -239,6 +255,7 @@ internal sealed class HsfpFrameAlignment
         }
         output.Add(new HsfpFrame(f.Image, e.Channel, channels[e.Channel], (long)f.FrameCounter,
             f.Timestamp, e.Seconds, e.Index, e.Slot, length));
+        Interlocked.Increment(ref matchedFrames);
         ready.RemoveAt(0);
         frames.RemoveAt(0);
     }
