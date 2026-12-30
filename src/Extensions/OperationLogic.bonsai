@@ -6,8 +6,7 @@
   <Workflow>
     <Nodes>
       <Expression xsi:type="GroupWorkflow">
-        <Name>StartExperiment</Name>
-        <Description>The trigger sequence runs from the start of the workflow, to preview the camera. When the experiment is started (after validation in the UI), the sequence is stopped, the loggers are started, and the sequence is restarted, so that the first frame saved is the first frame of the sequence, from the first light source.</Description>
+        <Name>BeginLogging</Name>
         <Workflow>
           <Nodes>
             <Expression xsi:type="SubscribeSubject">
@@ -21,13 +20,23 @@
             <Expression xsi:type="MulticastSubject">
               <Name>StopAcquisition</Name>
             </Expression>
-            <Expression xsi:type="Combinator">
-              <Combinator xsi:type="rx:Delay">
-                <rx:DueTime>PT0.5S</rx:DueTime>
-              </Combinator>
-            </Expression>
             <Expression xsi:type="MulticastSubject">
               <Name>StartLogging</Name>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1" />
+            <Edge From="1" To="2" Label="Source1" />
+            <Edge From="2" To="3" Label="Source1" />
+          </Edges>
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="GroupWorkflow">
+        <Name>StartExperiment</Name>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>ArmExperimentLogging</Name>
             </Expression>
             <Expression xsi:type="Combinator">
               <Combinator xsi:type="rx:Delay">
@@ -49,14 +58,10 @@
           </Nodes>
           <Edges>
             <Edge From="0" To="1" Label="Source1" />
-            <Edge From="1" To="2" Label="Source1" />
-            <Edge From="2" To="3" Label="Source1" />
+            <Edge From="1" To="3" Label="Source1" />
+            <Edge From="2" To="3" Label="Source2" />
             <Edge From="3" To="4" Label="Source1" />
             <Edge From="4" To="5" Label="Source1" />
-            <Edge From="5" To="7" Label="Source1" />
-            <Edge From="6" To="7" Label="Source2" />
-            <Edge From="7" To="8" Label="Source1" />
-            <Edge From="8" To="9" Label="Source1" />
           </Edges>
         </Workflow>
       </Expression>
@@ -94,6 +99,7 @@
         </Workflow>
       </Expression>
     </Nodes>
-    <Edges />
+    <Edges>
+    </Edges>
   </Workflow>
 </WorkflowBuilder>
