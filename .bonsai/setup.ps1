@@ -1,14 +1,15 @@
 Push-Location $PSScriptRoot
-if (!(Test-Path "./Bonsai.exe")) {
-    $release = "https://github.com/bonsai-rx/bonsai/releases/latest/download/Bonsai.zip"
-    $configPath = "./Bonsai.config"
-    if (Test-Path $configPath) {
-        [xml]$config = Get-Content $configPath
-        $bootstrapper = $config.PackageConfiguration.Packages.Package.where{$_.id -eq 'Bonsai'}
-        if ($bootstrapper) {
-            $version = $bootstrapper.version
-            $release = "https://github.com/bonsai-rx/bonsai/releases/download/$version/Bonsai.zip"
-        }
+$configPath = "./Bonsai.config"
+$version = if (Test-Path $configPath) {
+    [xml]$config = Get-Content $configPath
+    $config.PackageConfiguration.Packages.Package.where{$_.id -eq 'Bonsai'}.version
+}
+$installed = Get-Item "./Bonsai.exe" -ErrorAction SilentlyContinue
+if (!$installed -or ($version -and ($installed.VersionInfo.ProductVersion -split '\+', 2)[0] -ne $version)) {
+    $release = if ($version) {
+        "https://github.com/bonsai-rx/bonsai/releases/download/$version/Bonsai.zip"
+    } else {
+        "https://github.com/bonsai-rx/bonsai/releases/latest/download/Bonsai.zip"
     }
     Invoke-WebRequest $release -OutFile "temp.zip"
     Move-Item -Path "NuGet.config" "temp.config" -ErrorAction SilentlyContinue
