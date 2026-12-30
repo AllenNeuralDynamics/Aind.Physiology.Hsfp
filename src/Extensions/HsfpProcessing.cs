@@ -10,7 +10,7 @@ using OpenCV.Net;
 /// <summary>A camera frame, tagged with the acquisition channel (light source) it was acquired under.</summary>
 public class HsfpFrame
 {
-    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds, long triggerIndex, int slot)
+    public HsfpFrame(IplImage image, int channel, int index, long frameCounter, double timestamp, double seconds, long triggerIndex, int slot, int framesPerLightSource = 1)
     {
         Image = image;
         Channel = channel;
@@ -20,9 +20,11 @@ public class HsfpFrame
         Seconds = seconds;
         TriggerIndex = triggerIndex;
         Slot = slot;
+        IsTransitionFrame = framesPerLightSource > 1 && slot == 0;
     }
 
     public long TriggerIndex { get; private set; }
+    public bool IsTransitionFrame { get; private set; }
     public int Slot { get; private set; }
 
     /// <summary>Raw camera image.</summary>

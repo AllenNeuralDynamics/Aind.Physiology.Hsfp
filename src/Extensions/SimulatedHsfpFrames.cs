@@ -77,7 +77,7 @@ public class SimulatedHsfpFrames : Source<HsfpFrame>
                         System.Runtime.InteropServices.Marshal.Copy(shorts, 0, offset, width);
                     }
                 }
-                return new HsfpFrame(image, channels[index], index, counter, seconds, seconds, counter, (int)(counter % block));
+                return new HsfpFrame(image, channels[index], index, counter, seconds, seconds, counter, (int)(counter % block), block);
             });
         });
     }

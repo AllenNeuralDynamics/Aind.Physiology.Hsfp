@@ -194,7 +194,7 @@ public class HsfpRoiManagerVisualizer
             HsfpSpectrumRois spectrumSettings = null;
             var saveSpectrum = false;
 
-            var imageSub = images.Subscribe(frame =>
+            var imageSub = images.Where(frame => !frame.IsTransitionFrame).Subscribe(frame =>
             {
                 lock (imageLock)
                 {

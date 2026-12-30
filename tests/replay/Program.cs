@@ -124,6 +124,7 @@ static class Program
         {
             int k = i + (hole >= 0 && i >= hole ? 1 : 0);
             var r = result[i];
+            Require(r.IsTransitionFrame == (rig.Timing.FramesPerLightSource > 1 && k % rig.Timing.FramesPerLightSource == 0), "preview transition flag at " + i);
             Require(r.FrameCounter == (long)frames[i].FrameCounter && r.Timestamp == frames[i].Timestamp, "camera fields");
             Require(r.Seconds == io[k] && r.TriggerIndex == k && r.Slot == k % rig.Timing.FramesPerLightSource
                 && r.Channel == 1 + k / rig.Timing.FramesPerLightSource % 5, "incorrect match at " + i);

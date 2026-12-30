@@ -238,7 +238,7 @@ internal sealed class HsfpFrameAlignment
             lastAnchor = f.Timestamp;
         }
         output.Add(new HsfpFrame(f.Image, e.Channel, channels[e.Channel], (long)f.FrameCounter,
-            f.Timestamp, e.Seconds, e.Index, e.Slot));
+            f.Timestamp, e.Seconds, e.Index, e.Slot, length));
         ready.RemoveAt(0);
         frames.RemoveAt(0);
     }
