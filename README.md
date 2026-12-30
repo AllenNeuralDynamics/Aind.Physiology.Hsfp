@@ -88,8 +88,6 @@ rig = epoch.metadata.rig.data
 start = epoch.software_events.start_session_time.data
 ```
 
-Harp register tables use Contraqctor 0.7 conventions, including snake_case payload columns and a `message_type` column.
-
 ## 🔄 Regenerating schemas
 
 ```powershell
