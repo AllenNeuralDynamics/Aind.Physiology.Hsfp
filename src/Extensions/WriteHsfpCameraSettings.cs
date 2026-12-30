@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Globalization;
-using System.Xml.Linq;
+using System.Xml;
 using System.Linq;
 using System.Reactive.Linq;
 
@@ -28,8 +28,16 @@ static class HsfpCameraSettings
         try
         {
             var path = Path.GetFullPath(camera.SettingsPath);
-            var xml = XDocument.Load(path);
-            var requested = xml.Descendants("Setting").ToLookup(e => (string)e.Attribute("ID"));
+            var requested = new Dictionary<string, string>();
+            using (var reader = XmlReader.Create(path))
+            {
+                while (reader.Read())
+                {
+                    if (reader.NodeType != XmlNodeType.Element || reader.Name != "Setting") continue;
+                    var id = reader.GetAttribute("ID");
+                    if (id != null) requested[id] = reader.GetAttribute("Value");
+                }
+            }
             var names = new HashSet<string> { "TRIGGER SOURCE", "TRIGGER MODE", "TRIGGER ACTIVE", "TRIGGER POLARITY",
                 "TRIGGER CONNECTOR", "TRIGGER GLOBAL EXPOSURE", "EXPOSURE TIME", "READOUT SPEED", "BINNING",
                 "SUBARRAY MODE", "SUBARRAY HPOS", "SUBARRAY HSIZE", "SUBARRAY VPOS", "SUBARRAY VSIZE",
@@ -39,8 +47,9 @@ static class HsfpCameraSettings
             {
                 var name = prop.getname();
                 if (!names.Contains(name)) continue;
-                var entry = requested[prop.m_idProp.getidprop().ToString(CultureInfo.InvariantCulture)].LastOrDefault();
-                var expected = entry == null ? "-" : (string)entry.Attribute("Value");
+                string expected;
+                if (!requested.TryGetValue(prop.m_idProp.getidprop().ToString(CultureInfo.InvariantCulture), out expected))
+                    expected = "-";
                 double value = 0;
                 var actual = prop.getvalue(ref value) ? value.ToString("R", CultureInfo.InvariantCulture) : "read failed";
                 readings.Add(name + "=" + expected + "/" + actual);
@@ -166,7 +175,7 @@ public class WriteHsfpCameraSettings
             using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
             using (var writer = new StreamWriter(file))
             {
-                writer.Write(JsonConvert.SerializeObject(settings, Formatting.Indented));
+                writer.Write(JsonConvert.SerializeObject(settings, Newtonsoft.Json.Formatting.Indented));
                 writer.Flush();
                 file.Flush(true);
             }
