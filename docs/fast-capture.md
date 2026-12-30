@@ -43,16 +43,15 @@ Laser times are corrected for the configured delay and compared with IO0 using a
 
 ## Run each hardware case
 
-From the checkout root, set the case and launch Bonsai. Supply the copied session and task filenames if they differ.
+From the checkout root, launch each case separately. The launcher copies the local session settings into a per-run `Session.json` and stamps `date` and `session_name` with the same current UTC time. Each launch gets its own session folder under the rig output directory. Epochs remain under that session's `fib` directory.
 
 ```powershell
-$case = "overlong"
-& .\.bonsai\Bonsai.exe .\src\main.bonsai -p "RigPath=../local/$case.json" -p "SessionPath=../local/Session.json" -p "TaskPath=../local/AindPhysioHsfpTaskLogic.json"
+.\scripts\start-bench-run.ps1 -Case overlong
 ```
 
 1. **Overlong.** Run the workflow. Expect the **HSFP rig timing** dialog to block startup with “Requested laser width 4033 µs exceeds maximum 4032 µs.” Confirm no camera triggering, preview train or recording epoch starts.
-2. **One frame.** Set `$case = "single"`, relaunch and run. Verify the preview updates for every enabled channel. Use manual Start, wait for dark capture and laser restoration, record for 10 seconds, then use manual Stop. Verify one session epoch, 200 readable dark pages/rows, the original global-reset readback in `camera_settings.json`, slot zero on every ordinary row and one IO0 per laser rising edge.
-3. **Seven frames.** Repeat with `$case = "seven"`. Record locally for 60 seconds, then Stop. Check the camera readback and ROI, exactly two isolated calibration edges at ordinary startup, the clock calibration line, and first and last pages. For five lasers expect 576 µs camera cadence, 4,032 µs between successive blocks and 20,160 µs between rising edges on the same laser. Verify the 4,032 µs PWM width in the configuration readback. Register 37 measures rising edges only. Use the bench scope if verifying physical pulse width. Inspect slot 0 and interior slots on the optical target, particularly the first cycle. Retain all seven raw slots.
+2. **One frame.** Run `.\scripts\start-bench-run.ps1 -Case single`. Verify the preview updates for every enabled channel. Use manual Start, wait for dark capture and laser restoration, record for 10 seconds, then use manual Stop. Verify one session epoch, 200 readable dark pages/rows, the original global-reset readback in `camera_settings.json`, slot zero on every ordinary row and one IO0 per laser rising edge.
+3. **Seven frames.** Run `.\scripts\start-bench-run.ps1 -Case seven`. Record locally for 60 seconds, then Stop. Check the camera readback and ROI, exactly two isolated calibration edges at ordinary startup, the clock calibration line, and first and last pages. For five lasers expect 576 µs camera cadence, 4,032 µs between successive blocks and 20,160 µs between rising edges on the same laser. Verify the 4,032 µs PWM width in the configuration readback. Register 37 measures rising edges only. Use the bench scope if verifying physical pulse width. Inspect slot 0 and interior slots on the optical target, particularly the first cycle. Retain all seven raw slots.
 4. **Check the files.** Run the following for each fresh ordinary epoch. The verifier reads every register 37 IO0 and laser edge, checks every row's timestamp/channel/slot/page index and decodes every TIFF page. A reported hole is a real acquisition discrepancy to investigate. Save the console, raw Harp stream, camera readback and output of this check with the rig evidence.
 
    ```powershell

@@ -246,10 +246,33 @@ static class Program
         }
     }
 
+    static void CheckCalibrationDropCount()
+    {
+        var counters = new Subject<ulong>();
+        var matched = new Subject<HsfpFrame>();
+        HsfpHealth latest = null;
+        using (new ComputeAcquisitionHealth().Process(matched, counters).Subscribe(h => latest = h))
+        {
+            for (int start = 0; start < 4; start++)
+            {
+                int first = start * 3;
+                counters.OnNext((ulong)first);
+                counters.OnNext((ulong)(first + 1));
+                counters.OnNext((ulong)(first + 2));
+                matched.OnNext(new HsfpFrame(null, 1, 0, first + 2, 0, start, 0, 0));
+            }
+            Require(latest.Frames == 4 && latest.DroppedFrames == 0, "calibration counted as camera loss");
+            counters.OnNext(13);
+            matched.OnNext(new HsfpFrame(null, 1, 0, 13, 0, 4, 1, 0));
+            Require(latest.DroppedFrames == 1, "raw camera counter gap missed");
+        }
+    }
+
     static void Main(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string output = Path.Combine(Path.GetTempPath(), "hsfp-replay-" + Guid.NewGuid());
+        CheckCalibrationDropCount();
         CheckCuttlefishPort();
         CheckCalibrationAndBoundary();
         CheckLiveOperator();

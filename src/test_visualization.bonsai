@@ -349,8 +349,13 @@
             <Expression xsi:type="rx:PublishSubject" TypeArguments="p6:HsfpLaserReply">
               <rx:Name>LaserReplies</rx:Name>
             </Expression>
+            <Expression xsi:type="SubscribeSubject"><Name>HsfpFrames</Name></Expression>
+            <Expression xsi:type="MemberSelector"><Selector>FrameCounter</Selector></Expression>
+            <Expression xsi:type="rx:PublishSubject"><Name>RawCameraCounters</Name></Expression>
           </Nodes>
           <Edges>
+            <Edge From="14" To="15" Label="Source1" />
+            <Edge From="15" To="16" Label="Source1" />
             <Edge From="0" To="1" Label="Source1" />
             <Edge From="1" To="5" Label="Source1" />
             <Edge From="2" To="3" Label="Source1" />

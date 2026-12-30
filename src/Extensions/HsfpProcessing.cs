@@ -179,26 +179,32 @@ public class ComputeAcquisitionHealth
         set { Window = System.Xml.XmlConvert.ToTimeSpan(value); }
     }
 
-    public IObservable<HsfpHealth> Process(IObservable<HsfpFrame> source)
+    public IObservable<HsfpHealth> Process(IObservable<HsfpFrame> source, IObservable<ulong> rawCounters)
+    {
+        return Process(source, rawCounters.Select(counter => checked((long)counter)));
+    }
+
+    public IObservable<HsfpHealth> Process(IObservable<HsfpFrame> source, IObservable<long> rawCounters)
     {
         return Observable.Defer(() =>
         {
-            long frames = 0, dropped = 0;
+            long frames = 0;
             long? lastCounter = null;
+            var drops = rawCounters.Scan(0L, (count, counter) =>
+            {
+                var gap = lastCounter.HasValue && counter > lastCounter.Value ? counter - lastCounter.Value - 1 : 0;
+                lastCounter = counter;
+                return count + gap;
+            }).StartWith(0L);
             var perChannel = new long[0];
             var recent = new Queue<Tuple<double, int>>();
-            return source.Select(frame =>
+            return new Bonsai.Reactive.WithLatestFrom().Process(source, drops).Select(pair =>
             {
+                var frame = pair.Item1;
                 var channelCount = Math.Max(ChannelCount, frame.Index + 1);
                 if (perChannel.Length < channelCount) Array.Resize(ref perChannel, channelCount);
                 frames++;
                 perChannel[frame.Index]++;
-                if (lastCounter.HasValue && frame.FrameCounter > lastCounter.Value + 1)
-                {
-                    dropped += frame.FrameCounter - lastCounter.Value - 1;
-                }
-                lastCounter = frame.FrameCounter;
-
                 recent.Enqueue(Tuple.Create(frame.Seconds, frame.Index));
                 var window = Window.TotalSeconds;
                 while (recent.Count > 0 && recent.Peek().Item1 < frame.Seconds - window) recent.Dequeue();
@@ -213,7 +219,7 @@ public class ComputeAcquisitionHealth
                 {
                     FrameRate = span > 0 ? (recent.Count - 1) / span : 0,
                     Frames = frames,
-                    DroppedFrames = dropped,
+                    DroppedFrames = pair.Item2,
                     FramesPerChannel = (long[])perChannel.Clone(),
                     ChannelRates = rates,
                 };

@@ -97,8 +97,15 @@
             <Expression xsi:type="Combinator">
               <Combinator xsi:type="rx:SubscribeWhen" />
             </Expression>
+            <Expression xsi:type="SubscribeSubject"><Name>CameraFrames</Name></Expression>
+            <Expression xsi:type="Combinator"><Combinator xsi:type="p2:Frames" /></Expression>
+            <Expression xsi:type="MemberSelector"><Selector>FrameCounter</Selector></Expression>
+            <Expression xsi:type="rx:PublishSubject"><Name>RawCameraCounters</Name></Expression>
           </Nodes>
           <Edges>
+            <Edge From="15" To="16" Label="Source1" />
+            <Edge From="16" To="17" Label="Source1" />
+            <Edge From="17" To="18" Label="Source1" />
             <Edge From="0" To="1" Label="Source1" />
             <Edge From="1" To="2" Label="Source1" />
             <Edge From="2" To="3" Label="Source1" />
